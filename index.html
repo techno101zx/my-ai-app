@@ -205,7 +205,7 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 <div class="toast" id="toast"></div>
 <script>
 /* ============ التخزين المحلي ============ */
-var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1';
+var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1';
 function load(k,def){try{var v=localStorage.getItem(k);return v===null?def:JSON.parse(v)}catch(e){return def}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 function drop(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -214,7 +214,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function escapeHTML(s){return esc(s)}
 function el(id){return document.getElementById(id)}
 
-var state={key:load(K_KEY,''),keys:load(K_KEYS,[]),keyIndex:Number(load(K_KEYIDX,0))||0,memory:load(K_MEM,[]),notes:load(K_NOTES,[]),points:Number(load(K_POINTS,0))||0,search:load(K_SEARCH,false)===true,keyState:'unknown',lastTest:null};
+var state={key:load(K_KEY,''),keys:load(K_KEYS,[]),keyIndex:Number(load(K_KEYIDX,0))||0,memory:load(K_MEM,[]),notes:load(K_NOTES,[]),points:Number(load(K_POINTS,0))||0,search:load(K_SEARCH,false)===true,model:String(load(K_MODEL,'gemini-3.5-flash-lite')||'gemini-3.5-flash-lite'),keyState:'unknown',lastTest:null};
 if(typeof state.key!=='string')state.key='';
 if(!Array.isArray(state.memory))state.memory=[];
 if(!Array.isArray(state.notes))state.notes=[];
@@ -249,7 +249,10 @@ function nextKeyIndex(){
 
 /* ============ جيميني API ============ */
 var API_URL='https://generativelanguage.googleapis.com/v1beta/interactions';
-var MODEL='gemini-4-hydrogen';
+var MODEL='gemini-3.5-flash-lite';
+var MODELS=[{id:'gemini-3.5-flash-lite',name:'سريع',note:'أسرع رد'},{id:'gemini-4-hydrogen',name:'أذكى',note:'أعمق وبطيء شوية'}];
+function currentModel(){var m=String(state.model||'');for(var i=0;i<MODELS.length;i++){if(MODELS[i].id===m)return m}return MODEL}
+function setModel(id){for(var i=0;i<MODELS.length;i++){if(MODELS[i].id===id){state.model=id;save(K_MODEL,id);openSettings();notify('اتغيّر الموديل');return}}}
 var BASE_PROMPT='أنت مساعد داخل تطبيق MY AI على موبايل المستخدم. اتكلم بالعربي المصري البسيط، وردودك قصيرة ومفيدة ومنظمة. لو السؤال محتاج تفصيل اسأل سؤال واحد بس. متقولش إنك شفت حاجة على النت أو متأكد من معلومة متغيرة (أسعار، مواعيد، أخبار) من غير ما توضح إنها ممكن تكون قديمة. متخترعش مصادر أو أرقام. لو الطلب طبّي أو قانوني أو مالي خطير، انصحه يراجع متخصص.';
 var PERSONAS={
  'Daily AI':{id:'daily',name:'Daily AI',tag:'المساعد الشخصي',prompt:'أنت المساعد اليومي: تنظيم اليوم، أفكار سريعة، أسئلة عامة، ومساعدة في أي حاجة بسيطة.'},
@@ -298,8 +301,52 @@ function extractSources(data){
   });
   return out.slice(0,6);
 }
-async function callGemini(system,history,text,useSearch){
-  var body={model:MODEL,store:false,system_instruction:system,input:history.concat([{type:'user_input',content:text}])};
+function sseApply(payload,acc,onDelta){
+  var ev=null;try{ev=JSON.parse(payload)}catch(e){return}
+  if(!ev)return;
+  if(ev.error){acc.error=ev;return}
+  if(ev.event_type==='step.delta'&&ev.delta&&ev.delta.type==='text'&&ev.delta.text){
+    acc.text+=ev.delta.text;if(onDelta)onDelta(ev.delta.text);
+  }else if(ev.event_type==='interaction.completed'&&ev.interaction){
+    acc.meta=ev.interaction;
+  }
+}
+async function readSSEStream(res,onDelta){
+  var reader=res.body.getReader(),dec=new TextDecoder(),buf='',acc={text:'',meta:null,error:null},stop=false;
+  while(!stop){
+    var chunk=await reader.read();
+    if(chunk.done)break;
+    buf+=dec.decode(chunk.value,{stream:true});
+    var nl;
+    while((nl=buf.indexOf('\n'))>=0){
+      var line=buf.slice(0,nl);buf=buf.slice(nl+1);
+      line=line.replace(/\r$/,'');
+      if(!line||line.charAt(0)===':')continue;
+      if(line.indexOf('data:')!==0)continue;
+      var payload=line.slice(5).trim();
+      if(payload==='[DONE]'){stop=true;break}
+      sseApply(payload,acc,onDelta);
+      if(acc.error)break;
+    }
+    if(acc.error){try{reader.cancel()}catch(e){}break}
+  }
+  return acc;
+}
+function parseSSEWhole(text,onDelta){
+  var acc={text:'',meta:null,error:null},lines=String(text||'').split('\n');
+  for(var i=0;i<lines.length;i++){
+    var line=lines[i].replace(/\r$/,'');
+    if(line.indexOf('data:')!==0)continue;
+    var payload=line.slice(5).trim();
+    if(payload==='[DONE]')break;
+    sseApply(payload,acc,onDelta);
+    if(acc.error)break;
+  }
+  return acc;
+}
+async function callGemini(system,history,text,useSearch,onDelta){
+  var model=currentModel();
+  var body={model:model,store:false,stream:true,system_instruction:system,input:history.concat([{type:'user_input',content:text}])};
   if(useSearch)body.tools=[{type:'google_search'}];
   var res;
   try{
@@ -307,13 +354,28 @@ async function callGemini(system,history,text,useSearch){
   }catch(netErr){
     throw {kind:'network',raw:String((netErr&&netErr.message)||netErr)};
   }
-  var data=null;
-  try{data=await res.json()}catch(e){}
-  var apiErr=unwrapError(data);
-  if(!res.ok||apiErr)throw {kind:'http',status:res.status,data:data};
-  var out=extractText(data);
-  if(!out)throw {kind:'empty',raw:JSON.stringify(data||{}).slice(0,400)};
-  return {text:out,steps:Array.isArray(data.steps)?data.steps:[],sources:extractSources(data)};
+  var ct=(res.headers.get('content-type')||'');
+  if(!res.ok){
+    var bad=null;try{bad=await res.json()}catch(e){}
+    throw {kind:'http',status:res.status,data:bad};
+  }
+  var acc={text:'',meta:null,error:null};
+  if(res.body&&res.body.getReader&&ct.indexOf('event-stream')>=0){
+    acc=await readSSEStream(res,onDelta);
+  }else{
+    var raw='';try{raw=await res.text()}catch(e){}
+    var j=null;try{j=JSON.parse(raw)}catch(e){}
+    if(j&&typeof j==='object'&&(Array.isArray(j.steps)||j.id||j.object))acc={text:extractText(j),meta:j,error:null};
+    else acc=parseSSEWhole(raw,onDelta);
+  }
+  if(acc.error)throw {kind:'http',status:0,data:acc.error};
+  var out=String(acc.text||'').trim();
+  if(!out&&acc.meta)out=extractText(acc.meta);
+  var apiErr=unwrapError(acc.meta);
+  if(apiErr)throw {kind:'http',status:0,data:acc.meta};
+  if(!out)throw {kind:'empty',raw:JSON.stringify(acc.meta||{}).slice(0,400)};
+  var steps=(acc.meta&&Array.isArray(acc.meta.steps)&&acc.meta.steps.length)?acc.meta.steps:[{type:'model_output',content:[{type:'text',text:out}]}];
+  return {text:out,steps:steps,sources:extractSources(acc.meta||{}),model:model};
 }
 function reasonOf(err){
   if(!err||!Array.isArray(err.details))return '';
@@ -354,7 +416,7 @@ function setKeyState(s){
 async function testKey(key){
   var res;
   try{
-    res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:MODEL,store:false,input:'قل: تمام'})});
+    res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:currentModel(),store:false,input:'قل: تمام'})});
   }catch(netErr){
     return {ok:false,code:'network',title:'مفيش اتصال بالإنترنت',hint:'اتأكد من النت وجرّب تاني.',raw:String((netErr&&netErr.message)||netErr)};
   }
@@ -449,23 +511,31 @@ async function sendChat(preset){
  chat.busy=true;renderLog();
  var log=el('chatLog');
  var typing=document.createElement('div');typing.className='gemma-msg ai typing';typing.textContent='بيكتب…';
- if(log){log.appendChild(typing);log.scrollTop=1e6}
- var switches=0, switchNote=null, finished=false;
+ var live=document.createElement('div');live.className='gemma-msg ai';live.style.display='none';
+ if(log){log.appendChild(typing);log.appendChild(live);log.scrollTop=1e6}
+ var onDelta=function(chunk){
+  if(!live)return;
+  if(typing&&typing.parentNode){typing.parentNode.removeChild(typing);typing=null}
+  live.style.display='';live.textContent=(live.textContent||'')+chunk;
+  if(log)log.scrollTop=1e6;
+ };
+ var resetLive=function(){if(live){live.textContent='';live.style.display='none'}};
+ var switches=0, switchNote=null, finished=false, modelFallback=false;
  while(!finished){
   try{
    var r=null,note=null;
    if(state.search){
     try{
-     r=await callGemini(systemPrompt(p),s.steps,text,true);
+     resetLive();r=await callGemini(systemPrompt(p),s.steps,text,true,onDelta);
      if(!r.sources||!r.sources.length)note='البحث في جوجل اتفعّل، بس مفيش مصادر ظاهرة في الرد ده.';
     }catch(e1){
      var c1=classify(e1);
      if(c1.code==='bad_key'||c1.code==='network'||c1.code==='quota')throw e1;
-     r=await callGemini(systemPrompt(p),s.steps,text,false);
+     resetLive();r=await callGemini(systemPrompt(p),s.steps,text,false,onDelta);
      note='البحث في جوجل مش متاح على المفتاح ده (الخطة المجانية مش بتدعمه)، فالرد ده من معرفة النموذج وممكن يكون قديم.';
     }
    }else{
-    r=await callGemini(systemPrompt(p),s.steps,text,false);
+    resetLive();r=await callGemini(systemPrompt(p),s.steps,text,false,onDelta);
    }
    s.steps=s.steps.concat([{type:'user_input',content:text}],r.steps);
    var fullNote=[switchNote,note].filter(Boolean).join(' ');
@@ -474,6 +544,9 @@ async function sendChat(preset){
    finished=true;
   }catch(err){
    var c=classify(err);
+   if(c.code==='model'&&!modelFallback&&currentModel()!=='gemini-4-hydrogen'){
+    modelFallback=true;state.model='gemini-4-hydrogen';save(K_MODEL,state.model);notify('الموديل السريع مش متاح — بنجرب التاني');continue;
+   }
    if(c.code==='quota'&&state.keys.length>1&&switches<state.keys.length-1){
     var ni=nextKeyIndex();
     if(ni>-1){
@@ -583,6 +656,14 @@ function keyRows(){
    '<button class="mini red" type="button" onclick="deleteKeyAt('+i+')">حذف</button></div>';
  }).join('');
 }
+function modelChooser(){
+ var cur=currentModel(),out='<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">';
+ for(var i=0;i<MODELS.length;i++){
+  var m=MODELS[i],act=m.id===cur;
+  out+='<button class="mini" type="button" onclick="setModel(\''+m.id+'\')"'+(act?' style="border-color:#ff142e"':' style="opacity:.6"')+'>'+esc(m.name)+(act?' ✓':'')+'</button>';
+ }
+ return out+'</div>';
+}
 function openSettings(){
  openFeature('الإعدادات','المفاتيح والذاكرة بيتحفظوا على جهازك بس.',
   '<div id="keyTop">'+keyStatusBox()+'</div>'+
@@ -594,6 +675,8 @@ function openSettings(){
   '</div><div id="keyStatus" style="margin-top:10px"></div>'+
   '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">مفاتيحك ('+state.keys.length+')</h2></div>'+keyRows()+
   '<div class="hintline">تقدر تحفظ أكتر من مفتاح. لو المفتاح النشط رجع «خلصت الحصة»، التطبيق بينتقل للمفتاح اللي بعده لوحده ويقولك إنه بدّل.</div>'+
+  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">سرعة الرد</h2></div>'+modelChooser()+
+  '<div class="hintline">الرد بيظهر حرف حرف وهو بيتكتب. لو «سريع» مش موجود على حسابك، جرّب «أذكى».</div>'+
 
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">البحث في جوجل</h2></div>'+
   '<button class="feature-option" type="button" onclick="toggleSearch()"><span class="ficon">🌐</span><strong>البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+'</strong>'+
@@ -609,7 +692,7 @@ function openSettings(){
    '<li>لو عايز مفتاح تاني احتياطي، كرر نفس الخطوات وضيفه — التطبيق هيبدّل لوحده لو واحد خلص.</li>'+
   '</ol>'+
   '<div class="row" style="display:flex;gap:8px;margin-top:10px"><a class="primary" style="text-decoration:none;display:inline-block;font-size:13px" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">افتح صفحة المفاتيح</a></div>'+
-  '<div class="hintline">الخطوات دي من توثيق جوجل الرسمي (ديسمبر 2026). الخطة المجانية بتدعم نموذج <span dir="ltr">gemini-4-hydrogen</span>، وفيه حدود استخدام يومية بتظهرلك كرسالة «خلصت الحصة» لو وصلتلها.</div>'+
+  '<div class="hintline">الخطوات دي من توثيق جوجل الرسمي (ديسمبر 2026). الخطة المجانية بتدعم موديلات <span dir="ltr">gemini-3.5-flash-lite</span> و<span dir="ltr">gemini-4-hydrogen</span>، وفيه حدود استخدام يومية بتظهرلك كرسالة «خلصت الحصة» لو وصلتلها.</div>'+
 
   '<div class="warnbox" style="margin-top:18px"><b>المفاتيح دي زي كلمة سر حسابك.</b><br>بتتحفظ في متصفح جهازك (localStorage) مش جوه الملف. بس <b>لو حطيت مفتاح جوه الملف وبعتّ الملف لأي حد، أي حد معاه الملف يقدر يقراه ويستخدمه</b> على حسابك. متشاركش الملف وهو فيه مفتاح، ومتشاركش لقطات شاشة فيها مفتاح. لو حسيت إنه اتسرّب، اعمله حذف من صفحة جوجل.</div>'+
   '<div class="hintline">كل بياناتك (المفاتيح، الذاكرة، الملاحظات) بتتمسح لو مسحت بيانات المتصفح أو مسحت الملف من الجهاز.</div>'+
