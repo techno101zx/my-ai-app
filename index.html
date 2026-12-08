@@ -205,7 +205,7 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 <div class="toast" id="toast"></div>
 <script>
 /* ============ التخزين المحلي ============ */
-var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1';
+var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1', K_USED='myai_used_codes_v1', K_AD='myai_ad_v1';
 function load(k,def){try{var v=localStorage.getItem(k);return v===null?def:JSON.parse(v)}catch(e){return def}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 function drop(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -214,7 +214,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function escapeHTML(s){return esc(s)}
 function el(id){return document.getElementById(id)}
 
-var state={key:load(K_KEY,''),keys:load(K_KEYS,[]),keyIndex:Number(load(K_KEYIDX,0))||0,memory:load(K_MEM,[]),notes:load(K_NOTES,[]),points:Number(load(K_POINTS,0))||0,search:load(K_SEARCH,false)===true,model:String(load(K_MODEL,'gemini-3.5-flash-lite')||'gemini-3.5-flash-lite'),keyState:'unknown',lastTest:null};
+var state={key:load(K_KEY,''),keys:load(K_KEYS,[]),keyIndex:Number(load(K_KEYIDX,0))||0,memory:load(K_MEM,[]),notes:load(K_NOTES,[]),points:(function(){var v=load(K_POINTS,null);return v===null?1000:Number(v)||0})(),usedCodes:(function(){var v=load(K_USED,[]);return Array.isArray(v)?v:[]})(),ad:load(K_AD,null),search:load(K_SEARCH,false)===true,model:String(load(K_MODEL,'gemini-3.5-flash-lite')||'gemini-3.5-flash-lite'),keyState:'unknown',lastTest:null};
 if(typeof state.key!=='string')state.key='';
 if(!Array.isArray(state.memory))state.memory=[];
 if(!Array.isArray(state.notes))state.notes=[];
@@ -472,10 +472,25 @@ function msgHTML(m,i){
   if(m.sources&&m.sources.length){
    extra+='<div class="hintline"><b>المصادر:</b>'+m.sources.map(function(s){return '<br><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>'}).join('')+'</div>';
   }
+  extra+='<button class="mbtn" type="button" onclick="speakAt('+i+')">🔊 اسمعه</button>';
   extra+='<button class="mbtn" type="button" onclick="googleIt('+i+')">🔎 ابحث في جوجل</button>';
  }
  var btn=m.role==='user'?'<button class="mbtn" type="button" onclick="rememberAt('+i+')">📌 افتكر ده</button>':'';
  return '<div class="gemma-msg '+m.role+'">'+esc(m.text)+btn+extra+'</div>';
+}
+function speakAt(i){
+ var s=session(chat.persona),m=s.msgs[i];
+ if(!m||m.role!=='ai'||!m.text)return;
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){notify('جهازك مش بيدعم القراءة الصوتية');return}
+ try{
+  window.speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(String(m.text));
+  u.lang='ar-EG';u.rate=1;u.pitch=1;
+  var vs=window.speechSynthesis.getVoices()||[];
+  for(var k=0;k<vs.length;k++){if(vs[k]&&/^ar/i.test(vs[k].lang)){u.voice=vs[k];break}}
+  window.speechSynthesis.speak(u);
+  notify('بيقرا الرد…');
+ }catch(e){notify('القراءة الصوتية مش متاحة هنا')}
 }
 function googleIt(i){
  var s=session(chat.persona),q='';
@@ -507,6 +522,11 @@ async function sendChat(preset){
  if(chat.busy)return;
  if(ta)ta.value='';
  var p=personaById(chat.persona), s=session(p.id);
+ if(state.points<POINT_COST){
+  s.msgs.push({role:'err',title:'النقاط خلصت',hint:'كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» فوق وخد نقاط من الإعلان أو بكود.',raw:''});
+  renderLog();return;
+ }
+ addPoints(-POINT_COST);
  s.msgs.push({role:'user',text:text});
  chat.busy=true;renderLog();
  var log=el('chatLog');
@@ -540,7 +560,7 @@ async function sendChat(preset){
    s.steps=s.steps.concat([{type:'user_input',content:text}],r.steps);
    var fullNote=[switchNote,note].filter(Boolean).join(' ');
    s.msgs.push({role:'ai',text:r.text,note:fullNote||null,sources:r.sources||[]});
-   setKeyState('ok');addPoints(2);
+   setKeyState('ok');
    finished=true;
   }catch(err){
    var c=classify(err);
@@ -559,6 +579,7 @@ async function sendChat(preset){
    }
    var hint=c.hint;
    if(c.code==='quota'&&state.keys.length>1)hint='كل المفاتيح المحفوظة خلصت حصتها دلوقتي. استنى شوية أو ضيف مفتاح تاني من الإعدادات.';
+   addPoints(POINT_COST);
    s.msgs.push({role:'err',title:c.title,hint:hint,raw:c.raw});
    if(c.code==='bad_key')setKeyState('bad');
    else if(c.code==='quota')setKeyState('quota');
@@ -784,16 +805,83 @@ function saveMemoryFromChat(){
 }
 
 /* ============ النقاط ============ */
+var POINT_COST=5, AD_REWARD=20, AD_DAILY_MAX=5, CODE_SALT='MYAI-2026-PTS';
+function refreshPoints(){var v=el('pointsVal');if(v)v.textContent=String(state.points)}
 function addPoints(n){
- state.points=Math.max(0,state.points+n);save(K_POINTS,state.points);
- var v=el('pointsVal');if(v)v.textContent=String(state.points);
+ state.points=Math.max(0,state.points+n);save(K_POINTS,state.points);refreshPoints();
+}
+function codeChecksum(pts){
+ var str=CODE_SALT+':'+pts,h=5381;
+ for(var i=0;i<str.length;i++){h=(((h*33)^str.charCodeAt(i))>>>0)}
+ return ('0000'+h.toString(36).toUpperCase()).slice(-4);
+}
+function makeCode(pts){
+ pts=Number(pts)||0;if(pts<=0)return '';
+ var body=pts.toString(36).toUpperCase();while(body.length<2)body='0'+body;
+ return 'MYAI-'+body+'-'+codeChecksum(pts);
+}
+function parseCode(code){
+ var m=String(code||'').trim().toUpperCase().replace(/\s+/g,'').match(/^MYAI-([0-9A-Z]{2,4})-([0-9A-Z]{4})$/);
+ if(!m)return null;
+ var pts=parseInt(m[1],36);
+ if(!pts||pts>100000)return null;
+ if(codeChecksum(pts)!==m[2])return null;
+ return {points:pts,code:'MYAI-'+m[1]+'-'+m[2]};
+}
+function redeemCode(){
+ var f=el('codeInput');if(!f)return;
+ var c=parseCode(f.value);
+ if(!c){notify('الكود مش صحيح');return}
+ if(state.usedCodes.indexOf(c.code)>-1){notify('الكود ده اتستخدم قبل كده على الجهاز ده');return}
+ state.usedCodes.push(c.code);save(K_USED,state.usedCodes);
+ addPoints(c.points);openPoints();notify('اتضاف '+c.points+' نقطة');
+}
+function genCode(){
+ var sel=el('genPoints'),v=sel?Number(sel.value):100;
+ var out=el('genOut');if(out)out.textContent=makeCode(v);
+ var row=el('genRow');if(row)row.style.display='block';
+}
+function copyCode(){
+ var out=el('genOut');if(!out)return;
+ var t=out.textContent||'';
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(t).then(function(){notify('اتنسخ الكود')},function(){notify('حدد الكود بإيدك وانسخه')});
+ }else notify('حدد الكود بإيدك وانسخه');
+}
+function adLeft(){
+ var d=new Date().toISOString().slice(0,10),a=state.ad;
+ if(!a||a.date!==d)return AD_DAILY_MAX;
+ return Math.max(0,AD_DAILY_MAX-(Number(a.count)||0));
+}
+function watchAd(){
+ var d=new Date().toISOString().slice(0,10),a=state.ad;
+ if(!a||a.date!==d)a={date:d,count:0};
+ if((Number(a.count)||0)>=AD_DAILY_MAX){notify('وصلت لحد النهاردة — جرّب بكرة');return}
+ a.count=(Number(a.count)||0)+1;state.ad=a;save(K_AD,a);
+ addPoints(AD_REWARD);openPoints();notify('اتضاف '+AD_REWARD+' نقطة');
 }
 function openPoints(){
- addPoints(0);
- openFeature('النقاط','نقاط محلية للاستخدام داخل التطبيق — مش فلوس ولا مكافآت نقدية.',
+ refreshPoints();
+ var left=adLeft();
+ openFeature('النقاط','النقاط بتتحفظ على جهازك بس — مش فلوس ومش مكافآت نقدية.',
   '<div class="feature-result"><h3>رصيدك: '+state.points+' نقطة</h3>'+
-  '<p>بتزيد لما تستخدم المساعد أو الأدوات، وبتتحفظ على جهازك.</p>'+
-  '<p>الأكواد اللي بتتفعل بتحتاج سيرفر تحقق آمن، ومفيش أكواد مفعّلة في النسخة دي.</p></div>');
+  '<p>كل رسالة للمساعد بتكلف <b>'+POINT_COST+'</b> نقطة. لو الرصيد خلص، خد نقاط من الإعلان أو بكود.</p></div>'+
+  '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">مساحة إعلان</h2></div>'+
+  '<div class="feature-option" style="cursor:default"><span class="ficon">📺</span><strong>مساحة إعلان (مؤقتة)</strong>'+
+  '<small>المكان فاضي دلوقتي. الإعلانات الحقيقية محتاجة حساب AdSense موافق عليه، فمفيش أرباح هنا.</small></div>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="watchAd()">خد '+AD_REWARD+' نقطة</button></div>'+
+  '<div class="hintline">باقي '+left+' من '+AD_DAILY_MAX+' مرات النهاردة.</div>'+
+  '<div class="section-title" style="margin:22px 3px 8px"><h2 style="font-size:15px">عندك كود؟</h2></div>'+
+  '<input class="feature-field" id="codeInput" dir="ltr" placeholder="MYAI-XX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="off">'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="redeemCode()">استخدم الكود</button></div>'+
+  '<div class="section-title" style="margin:22px 3px 8px"><h2 style="font-size:15px">اعمل كود جديد</h2></div>'+
+  '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+   '<select class="feature-field" id="genPoints" style="max-width:150px"><option value="100">100 نقطة</option><option value="250">250 نقطة</option><option value="500">500 نقطة</option><option value="1000">1000 نقطة</option></select>'+
+   '<button class="mini" type="button" onclick="genCode()">اعمل كود</button>'+
+  '</div>'+
+  '<div id="genRow" style="display:none;margin-top:10px"><div class="feature-result"><p dir="ltr" style="font-family:monospace;font-size:16px" id="genOut"></p><button class="mini" type="button" onclick="copyCode()">انسخ</button></div></div>'+
+  '<div class="hintline">الكود بيتحقق منه جوه المتصفح، فده تنظيم للعرض مش حماية — أي حد يقدر يعمل كود بنفس الطريقة. الكود الواحد بيتقبل مرة واحدة على الجهاز.</div>'+
+  '<div class="hintline">رصيدك وأكوادك على الجهاز ده بس، وبيتمسحوا لو مسحت بيانات المتصفح.</div>');
 }
 </script>
 <script>
