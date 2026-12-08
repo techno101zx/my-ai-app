@@ -164,6 +164,26 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 .bigicon svg{color:#ff5367}
 .bigcard{margin-bottom:14px}
 .bigcard svg{color:#ff5367}
+
+.tb{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:0}
+.tb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:1px solid #5b2330;border-radius:12px;background:#140a0d;color:#eee;font-family:inherit;font-size:10.5px;line-height:1.2}
+.tb button i{font-style:normal;display:block;height:22px}.bigicon svg{color:#ff5367}
+.tb button.on{border-color:#ff3a50;background:#3a0f19;color:#fff}
+.tb button.rec{border-color:#ff3a50;background:#7a0c1c;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+#chatAttach{display:none;align-items:center;gap:10px;padding:6px 8px;border:1px solid #43202a;border-radius:12px;background:#0d0d10;font-size:12px;color:#ddd}
+#chatAttach.show{display:flex}
+#chatAttach img{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none}
+#chatAttach span{flex:1;min-width:0}
+#chatAttach button{width:30px;height:30px;border-radius:50%;border:1px solid #8d2637;background:#1b0b10;color:#fff;flex:none}
+.gemma-msg .mthumb{display:block;max-width:100%;max-height:150px;border-radius:10px;margin-bottom:6px}
+.gemma-msg pre{direction:ltr;text-align:left;background:#050507;border:1px solid #3a3a42;border-radius:10px;padding:9px;margin:6px 0;overflow:auto;white-space:pre;font-size:12px;line-height:1.5}
+.gemma-msg .mrow{display:flex;gap:6px;margin-top:6px}
+.gemma-msg .mrow .mbtn{display:inline-block;margin-top:0}
+.gemma-status.ok{display:none}
+.svitem{display:flex;gap:8px;align-items:stretch;margin:8px 0}
+.svitem .feature-option{flex:1;min-height:0;text-align:right;padding:11px 12px}
+.svitem .del{width:44px;border:1px solid #8d2637;border-radius:14px;background:#1b0b10;color:#fff;font-size:18px}
 </style>
 </head>
 <body>
@@ -244,7 +264,7 @@ try{if(typeof localStorage!=='undefined'){localStorage.removeItem(K_KEY);localSt
 state.key='';state.keys=[];state.keyIndex=0;
 state.keyMode='owner';
 function ownKey(){var k=load(K_OWNKEY,'');return typeof k==='string'?k.trim():''}
-function applyMe(me){if(!me)return;state.keyMode=(me.key_mode==='own'?'own':'owner');if(typeof me.points==='number')setServerPoints(me.points);try{renderChatStatus()}catch(e){}}
+function applyMe(me){if(!me)return;setKeyState('ok');state.keyMode=(me.key_mode==='own'?'own':'owner');if(typeof me.points==='number')setServerPoints(me.points);try{renderChatStatus()}catch(e){}}
 async function refreshMe(){try{applyMe(await apiCall('/api/me'))}catch(e){state.keyMode='owner'}}
 
 /* ============ جيميني API ============ */
@@ -362,12 +382,22 @@ function setKeyState(s){
 var chat={persona:'daily',sessions:{},busy:false};
 function session(id){if(!chat.sessions[id])chat.sessions[id]={msgs:[],steps:[]};return chat.sessions[id]}
 function chatMarkup(){
- return '<div class="gemma-status" id="chatStatus"><span class="gemma-dot"></span><span id="chatStatusText">جارٍ التحقق…</span>'+
+ return '<div class="tb" id="chatTb">'+
+ '<button type="button" onclick="pickImage(false)"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></i>صورة</button>'+
+ '<button type="button" onclick="pickImage(true)"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg></i>تصوير</button>'+
+ '<button type="button" id="tbVideo" onclick="setMode(\'video\')"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10.5l5-3v9l-5-3z"/></svg></i>فيديو</button>'+
+ '<button type="button" id="tbCode" onclick="setMode(\'code\')"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/></svg></i>كود</button>'+
+ '<button type="button" id="tbRec" onclick="toggleRec()"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i>صوت</button>'+
+ '<button type="button" onclick="openSaved()"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></i>محفوظ</button>'+
  '</div>'+
+ '<div class="gemma-status" id="chatStatus"><span class="gemma-dot"></span><span id="chatStatusText">جارٍ التحقق…</span></div>'+
  '<div class="gemma-chat"><div class="gemma-log" id="chatLog" aria-live="polite"></div>'+
- '<div class="gemma-compose"><textarea class="feature-field" id="chatInput" rows="2" placeholder="اكتب رسالتك هنا…"></textarea>'+
+ '<div id="chatAttach"></div>'+
+ '<div class="gemma-compose"><textarea class="feature-field" id="chatInput" rows="1" placeholder="اكتب رسالتك هنا…"></textarea>'+
  '<button class="primary" type="button" onclick="sendChat()">إرسال</button></div>'+
- '</div>';
+ '</div>'+
+ '<input type="file" id="imgFile" accept="image/*" hidden onchange="onImgPicked(this)">'+
+ '<input type="file" id="camFile" accept="image/*" capture="environment" hidden onchange="onImgPicked(this)">';
 }
 function renderChatStatus(){
  var t=el('chatStatusText'), st=el('chatStatus');
@@ -401,7 +431,16 @@ function msgHTML(m,i){
   extra+='<button class="mbtn" type="button" onclick="googleIt('+i+')">🔎 ابحث في جوجل</button>';
  }
  var btn=m.role==='user'?'<button class="mbtn" type="button" onclick="rememberAt('+i+')">📌 افتكر ده</button>':'';
- return '<div class="gemma-msg '+m.role+'">'+esc(m.text)+btn+extra+'</div>';
+ var body=(m.role==='ai'?fmtText(m.text):((m.img?'<img class="mthumb" alt="" src="'+m.img+'">':'')+esc(m.text)));
+ return '<div class="gemma-msg '+m.role+'">'+body+btn+extra+'</div>';
+}
+function fmtText(t){
+ var parts=String(t||'').split('```'),out='';
+ for(var i=0;i<parts.length;i++){
+  if(i%2===1){out+='<pre>'+esc(parts[i].replace(/^[a-zA-Z0-9+#-]*\n/,'').replace(/\n$/,''))+'</pre>'}
+  else out+=esc(parts[i]);
+ }
+ return out;
 }
 function speakAt(i){
  var s=session(chat.persona),m=s.msgs[i];
@@ -426,6 +465,7 @@ function googleIt(i){
 function openChat(id,preset){
  var p=personaById(id);
  chat.persona=p.id;
+ chat.mode='';chat.img=null;
  openFeature(p.name+' · MY AI',p.tag+' — محادثة بالذكاء الاصطناعي',chatMarkup());
  el('featureModal').classList.add('chat-mode');
  renderChatStatus();renderLog();
@@ -434,6 +474,7 @@ function openChat(id,preset){
 async function sendChat(preset){
  var ta=el('chatInput');
  var text=(typeof preset==='string'?preset:(ta?ta.value:'')).trim();
+ if(!text&&chat.img)text='حلل الصورة دي واشرحلي فيها إيه';
  if(!text){notify('اكتب رسالتك الأول');return}
  if(chat.busy)return;
  if(ta)ta.value='';
@@ -454,13 +495,15 @@ async function sendChat(preset){
  var hist=[];
  for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user'||m.role==='ai')hist.push({role:m.role==='user'?'user':'model',text:m.text})}
  hist.push({role:'user',text:text});
- s.msgs.push({role:'user',text:text});
+ var sentImg=chat.img||null;
+ s.msgs.push({role:'user',text:text,img:sentImg});
+ chat.img=null;showAttach();
  chat.busy=true;renderLog();
  var log=el('chatLog');
  var typing=document.createElement('div');typing.className='gemma-msg ai typing';typing.textContent='بيكتب…';
  if(log){log.appendChild(typing);log.scrollTop=1e6}
  try{
-  var r=await apiCall('/api/chat',{method:'POST',headers:(state.keyMode==='own'?{'X-User-Key':ownKey()}:undefined),body:{messages:hist.slice(-16),system:systemPrompt(p),model:(currentModel()==='gemini-4-hydrogen'?'smart':'fast')}});
+  var r=await apiCall('/api/chat',{method:'POST',headers:(state.keyMode==='own'?{'X-User-Key':ownKey()}:undefined),body:{messages:hist.slice(-16),system:systemPrompt(p)+modePrompt(),image:sentImg||undefined,model:(currentModel()==='gemini-4-hydrogen'?'smart':'fast')}});
   setServerPoints(r.points);
   setKeyState('ok');
   s.msgs.push({role:'ai',text:String(r.reply||'').trim(),note:null,sources:[]});
@@ -475,6 +518,7 @@ async function sendChat(preset){
   else if(code==='daily_limit'){title='وصلت للحد اليومي';hint='خلصت عدد الرسائل المسموح لك النهارده. جرّب بكرة.'}
   else if(code==='rate_limited'){title='بتبعت بسرعة أوي';hint='استنى دقيقة وجرّب تاني.'}
   else if(code==='upstream_error'||code==='upstream_quota'||code==='empty_reply'){title='السيرفر مشغول دلوقتي';hint='الرد مش راجع من السيرفر. جرّب تاني بعد شوية.'}
+  else if(code==='bad_image'){title='الصورة مش مقبولة';hint='جرّب صورة تانية أصغر.'}
   else if(code==='empty_message'){title='مفيش نص';hint='اكتب رسالتك تاني.'}
   if(err&&err.data&&typeof err.data.points==='number')setServerPoints(err.data.points);
   s.msgs.push({role:'err',title:title,hint:hint,raw:''});
@@ -491,6 +535,99 @@ async function sendChat(preset){
 
 /* ============ قوائم الأقسام (زي الأصل) ============ */
 function option(icon,title,desc,fn){return '<button class="feature-option" type="button" onclick="'+fn+'"><span class="ficon">'+icon+'</span><strong>'+title+'</strong><small>'+desc+'</small></button>'}
+
+/* ============ شريط أدوات المحادثة ============ */
+var K_SAVED='myai_saved_v1';
+var MODE_INFO={video:{ph:'صف الفيديو اللي عايزه…',sys:'\n\nوضع الفيديو: المستخدم عايز فيديو. اكتب سيناريو كامل مقسّم لمشاهد (مدة كل مشهد، الصورة، الكلام، الموسيقى) + وصف إنجليزي قصير لكل مشهد يقدر ينسخه في أي مولّد فيديو. وضّح بصراحة إنك بتكتب السيناريو والوصف مش بتطلّع ملف فيديو.'},code:{ph:'اكتب الكود اللي محتاجه…',sys:'\n\nوضع الكود: اكتب كود نضيف يشتغل، جوّه كتل ``` مع اسم اللغة، وبعده شرح قصير بالعربي. لو في افتراضات اذكرها.'}};
+function modePrompt(){return chat.mode&&MODE_INFO[chat.mode]?MODE_INFO[chat.mode].sys:''}
+function setMode(m){
+ chat.mode=(chat.mode===m?'':m);
+ var ta=el('chatInput');
+ if(ta)ta.placeholder=chat.mode?MODE_INFO[chat.mode].ph:(chat.img?'اكتب سؤالك عن الصورة…':'اكتب رسالتك هنا…');
+ ['video','code'].forEach(function(k){var b=el(k==='video'?'tbVideo':'tbCode');if(b)b.classList.toggle('on',chat.mode===k)});
+ if(chat.mode)notify(chat.mode==='video'?'وضع الفيديو: هكتبلك سيناريو ومشاهد جاهزة':'وضع الكود شغال');
+}
+function pickImage(cam){var f=el(cam?'camFile':'imgFile');if(f){f.value='';f.click()}}
+function onImgPicked(inp){
+ var f=inp.files&&inp.files[0];if(!f)return;
+ var rd=new FileReader();
+ rd.onload=function(){
+  var im=new Image();
+  im.onload=function(){
+   var mx=1024,w=im.width,h=im.height,k=Math.min(1,mx/Math.max(w,h));
+   var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+   c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   chat.img=c.toDataURL('image/jpeg',0.8);
+   showAttach();
+   var ta=el('chatInput');if(ta){ta.placeholder='اسأل عن الصورة…';ta.focus()}
+  };
+  im.onerror=function(){notify('الصورة دي مش مقروءة')};
+  im.src=rd.result;
+ };
+ rd.readAsDataURL(f);
+}
+function showAttach(){
+ var b=el('chatAttach');if(!b)return;
+ if(chat.img){b.innerHTML='<img alt="" src="'+chat.img+'"><span>الصورة جاهزة للتحليل</span><button type="button" onclick="chat.img=null;showAttach()" aria-label="إزالة">✕</button>';b.classList.add('show')}
+ else{b.innerHTML='';b.classList.remove('show')}
+}
+async function toggleRec(){
+ var btn=el('tbRec');
+ if(chat.rec){try{chat.rec.stop()}catch(e){}return}
+ if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)){notify('جهازك مش بيدعم تسجيل الصوت');return}
+ var st;
+ try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){notify('لازم تسمح للميكروفون');return}
+ var chunks=[],mr=new MediaRecorder(st);
+ chat.rec=mr;
+ if(btn){btn.classList.add('rec');btn.innerHTML='<i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></i>إيقاف'}
+ var timer=setTimeout(function(){try{mr.stop()}catch(e){}},60000);
+ mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+ mr.onstop=async function(){
+  clearTimeout(timer);
+  try{st.getTracks().forEach(function(t){t.stop()})}catch(e){}
+  chat.rec=null;
+  var b2=el('tbRec');if(b2){b2.classList.remove('rec');b2.innerHTML='<i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i>صوت'}
+  if(!chunks.length)return;
+  notify('بحوّل الصوت لكلام…');
+  try{
+   var blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
+   var b64=await new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'')};r.onerror=rej;r.readAsDataURL(blob)});
+   if(!(await ensureAccount()))throw new Error('offline');
+   var r=await apiCall('/api/transcribe',{method:'POST',body:{audio:b64}});
+   var ta=el('chatInput');
+   if(ta){ta.value=(ta.value?ta.value+' ':'')+r.text;ta.focus()}
+   notify('تمام، راجع الكلام وابعته');
+  }catch(e){notify('معرفتش أحوّل الصوت، جرّب تاني')}
+ };
+ mr.start();
+}
+function savedList(){var l=load(K_SAVED,[]);return Array.isArray(l)?l:[]}
+function openSaved(){
+ var s=session(chat.persona),l=savedList();
+ var h='<button class="primary feature-action" type="button" onclick="openChat(\''+chat.persona+'\')">رجوع للمحادثة</button>';
+ if(s.msgs.some(function(m){return m.role==='user'}))h+='<button class="primary feature-action" type="button" style="margin-top:8px" onclick="saveCurrent()">احفظ المحادثة دي</button>';
+ h+='<div style="margin-top:12px">';
+ if(!l.length)h+='<p class="feature-sub">مفيش محادثات محفوظة لسه.</p>';
+ l.forEach(function(it){h+='<div class="svitem"><button class="feature-option" type="button" onclick="openSavedItem(\''+it.id+'\')"><strong>'+esc(it.title)+'</strong><small>'+esc(it.date)+'</small></button><button class="del" type="button" onclick="delSaved(\''+it.id+'\')" aria-label="حذف">🗑</button></div>'});
+ h+='</div>';
+ openFeature('المحادثات المحفوظة','',h);
+}
+function saveCurrent(){
+ var s=session(chat.persona),msgs=s.msgs.filter(function(m){return m.role==='user'||m.role==='ai'}).map(function(m){return {role:m.role,text:m.text}});
+ if(!msgs.length)return;
+ var first=msgs.filter(function(m){return m.role==='user'})[0];
+ var l=savedList();
+ l.unshift({id:uid(),persona:chat.persona,title:String(first?first.text:'محادثة').slice(0,40),date:new Date().toLocaleDateString('ar-EG'),msgs:msgs.slice(-40)});
+ save(K_SAVED,l.slice(0,30));
+ notify('اتحفظت');openSaved();
+}
+function openSavedItem(id){
+ var it=savedList().filter(function(x){return x.id===id})[0];if(!it)return;
+ var p=personaById(it.persona);
+ chat.sessions[p.id]={msgs:it.msgs.map(function(m){return {role:m.role,text:m.text,note:null,sources:[]}}),steps:[]};
+ openChat(p.id);
+}
+function delSaved(id){save(K_SAVED,savedList().filter(function(x){return x.id!==id}));openSaved()}
 function openCompanions(){
  var g=document.querySelector('section.grid');
  openFeature('الرفقاء','اختار رفيقك',g?'<section class="grid">'+g.innerHTML+'</section>':'');
@@ -1121,6 +1258,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFeature
  }
  setTimeout(function(){
   ensureAccount().then(function(ok){if(!ok){notify('مش قادر أوصل بالسيرفر — النقاط محتاجة نت');setKeyState('bad')}else setKeyState('ok')});
+  setTimeout(function(){if(state.keyState==='unknown'||state.keyState==='checking'){ensureAccount().then(function(ok){setKeyState(ok?'ok':'bad')})}},8000);
  },300);
 })();
 </script>
