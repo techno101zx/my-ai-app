@@ -224,7 +224,7 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 <div class="toast" id="toast"></div>
 <script>
 /* ============ التخزين المحلي ============ */
-var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1', K_USED='myai_used_codes_v1', K_AD='myai_ad_v1', K_AUTH='myai_auth_v1', K_ADLEFT='myai_adleft_v1';
+var K_OWNKEY='myai_ownkey_v1', K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1', K_USED='myai_used_codes_v1', K_AD='myai_ad_v1', K_AUTH='myai_auth_v1', K_ADLEFT='myai_adleft_v1';
 function load(k,def){try{var v=localStorage.getItem(k);return v===null?def:JSON.parse(v)}catch(e){return def}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 function drop(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -242,6 +242,10 @@ state.notes=state.notes.map(function(n){return typeof n==='string'?{id:uid(),tex
 /* المفاتيح اتشالت من التطبيق: الردود بقت من سيرفر MY AI، ومفيش أي مفتاح بيتخزن على الجهاز */
 try{if(typeof localStorage!=='undefined'){localStorage.removeItem(K_KEY);localStorage.removeItem(K_KEYS);localStorage.removeItem(K_KEYIDX)}}catch(e){}
 state.key='';state.keys=[];state.keyIndex=0;
+state.keyMode='owner';
+function ownKey(){var k=load(K_OWNKEY,'');return typeof k==='string'?k.trim():''}
+function applyMe(me){if(!me)return;state.keyMode=(me.key_mode==='own'?'own':'owner');if(typeof me.points==='number')setServerPoints(me.points);try{renderChatStatus()}catch(e){}}
+async function refreshMe(){try{applyMe(await apiCall('/api/me'))}catch(e){state.keyMode='owner'}}
 
 /* ============ جيميني API ============ */
 var API_URL='https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -371,6 +375,7 @@ function renderChatStatus(){
  var dot=st?st.querySelector('.gemma-dot'):null;
  var msg='جاهز للرد', on=true;
  if(!(state.auth&&state.auth.token)){msg='بنجهّز حسابك…';on=false}
+ else if(state.keyMode==='own'&&!ownKey()){msg='حسابك بمفتاحك: حط مفتاح Gemini من الإعدادات';on=false}
  else if(state.points<POINT_COST){msg='النقاط خلصت — استخدم كود أو شوف إعلان';on=false}
  t.textContent=msg;
  if(dot)dot.className='gemma-dot'+(on?' online':'');
@@ -442,6 +447,10 @@ async function sendChat(preset){
   s.msgs.push({role:'err',title:'النقاط خلصت',hint:'كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» فوق واستخدم كود أو شوف إعلان.',raw:''});
   renderLog();return;
  }
+ if(state.keyMode==='own'&&!ownKey()){
+  s.msgs.push({role:'err',title:'محتاج مفتاحك',hint:'حسابك شغال بمفتاحك الخاص. افتح «الإعدادات» وحط مفتاح Gemini بتاعك.',raw:''});
+  renderLog();return;
+ }
  var hist=[];
  for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user'||m.role==='ai')hist.push({role:m.role==='user'?'user':'model',text:m.text})}
  hist.push({role:'user',text:text});
@@ -451,7 +460,7 @@ async function sendChat(preset){
  var typing=document.createElement('div');typing.className='gemma-msg ai typing';typing.textContent='بيكتب…';
  if(log){log.appendChild(typing);log.scrollTop=1e6}
  try{
-  var r=await apiCall('/api/chat',{method:'POST',body:{messages:hist.slice(-16),system:systemPrompt(p),model:(currentModel()==='gemini-4-hydrogen'?'smart':'fast')}});
+  var r=await apiCall('/api/chat',{method:'POST',headers:(state.keyMode==='own'?{'X-User-Key':ownKey()}:undefined),body:{messages:hist.slice(-16),system:systemPrompt(p),model:(currentModel()==='gemini-4-hydrogen'?'smart':'fast')}});
   setServerPoints(r.points);
   setKeyState('ok');
   s.msgs.push({role:'ai',text:String(r.reply||'').trim(),note:null,sources:[]});
@@ -461,6 +470,9 @@ async function sendChat(preset){
   if(code==='offline'){title='مفيش اتصال بالإنترنت';hint='اتأكد من النت على الموبايل وجرّب تاني.'}
   else if(code==='unauthorized'){title='الحساب محتاج تسجيل دخول';hint='افتح «حسابي» وسجّل دخول أو اعمل حساب جديد.'}
   else if(code==='no_points'){title='النقاط خلصت';hint='كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» واستخدم كود أو شوف إعلان.'}
+  else if(code==='key_required'){title='محتاج مفتاحك';hint='حسابك شغال بمفتاحك الخاص. افتح «الإعدادات» وحط مفتاح Gemini بتاعك.'}
+  else if(code==='key_rejected'){title='المفتاح مش مقبول';hint='جوجل رفضت المفتاح. افتح «الإعدادات» وحط مفتاح صحيح.'}
+  else if(code==='daily_limit'){title='وصلت للحد اليومي';hint='خلصت عدد الرسائل المسموح لك النهارده. جرّب بكرة.'}
   else if(code==='rate_limited'){title='بتبعت بسرعة أوي';hint='استنى دقيقة وجرّب تاني.'}
   else if(code==='upstream_error'||code==='upstream_quota'||code==='empty_reply'){title='السيرفر مشغول دلوقتي';hint='الرد مش راجع من السيرفر. جرّب تاني بعد شوية.'}
   else if(code==='empty_message'){title='مفيش نص';hint='اكتب رسالتك تاني.'}
@@ -555,9 +567,18 @@ function modelChooser(){
  }
  return out+'</div>';
 }
+function ownKeyBox(){
+ var has=!!ownKey();
+ return '<div class="section-title" style="margin:6px 3px 10px"><h2 style="font-size:15px">مفتاح Gemini بتاعك</h2></div>'+
+  '<div class="hintline">'+(has?'المفتاح محفوظ على جهازك بس.':'مفيش مفتاح محفوظ. حط مفتاحك عشان المحادثة تشتغل.')+' بيتبعت مع كل سؤال وبيتستخدم للسؤال ده بس، ومش بيتخزن على السيرفر.</div>'+
+  '<input class="feature-field" id="ownKeyInput" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="'+(has?'مفتاح جديد (اختياري)':'الصق المفتاح هنا')+'">'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="saveOwnKey()">حفظ المفتاح</button>'+(has?'<button class="mini" type="button" onclick="removeOwnKey()">مسح</button>':'')+'</div>';
+}
+function saveOwnKey(){var i=el('ownKeyInput'),v=i?i.value.trim():'';if(v.length<20){notify('المفتاح قصير أوي، اتأكد منه');return}save(K_OWNKEY,v);notify('اتحفظ على جهازك');renderChatStatus();openSettings()}
+function removeOwnKey(){drop(K_OWNKEY);notify('اتمسح');renderChatStatus();openSettings()}
 function openSettings(){
- openFeature('الإعدادات','الردود بتيجي من سيرفر MY AI — مفيش مفاتيح ولا إعدادات معقدة.',
-  '<div class="okbox">المحادثة جاهزة — مش محتاج أي مفتاح.</div>'+
+ openFeature('الإعدادات',state.keyMode==='own'?'حسابك شغال بمفتاحك الخاص.':'الردود بتيجي من سيرفر MY AI — مفيش مفاتيح ولا إعدادات معقدة.',
+  (state.keyMode==='own'?ownKeyBox():'<div class="okbox">المحادثة جاهزة — مش محتاج أي مفتاح.</div>')+
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">سرعة الرد</h2></div>'+modelChooser()+
   '<div class="hintline">«سريع» بيرد أسرع، و«أذكى» بيرد أعمق وبطيء شوية.</div>'+
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">النقاط</h2></div>'+
@@ -567,7 +588,7 @@ function openSettings(){
   '<div class="row" style="display:flex;gap:8px;margin-top:14px"><button class="mini" type="button" onclick="openMemory()">🧠 ذاكرتي</button><button class="mini" type="button" onclick="openNotes()">📝 ملاحظاتي</button></div>');
 }function openStatus(){
  var rows='';
- rows+='<div class="okbox">المحادثة شغالة من سيرفر MY AI — مفيش مفتاح على جهازك.</div>';
+ rows+=(state.keyMode==='own'?'<div class="okbox">حسابك شغال بمفتاحك'+(ownKey()?'':' — لسه مفيش مفتاح، حطه من الإعدادات')+'.</div>':'<div class="okbox">المحادثة شغالة من سيرفر MY AI — مفيش مفتاح على جهازك.</div>');
  rows+='<div class="hintline">الموديل: <span dir="ltr">'+esc(currentModel())+'</span> · الذاكرة: '+state.memory.length+' حقيقة · الملاحظات: '+state.notes.length+' · النقاط: '+state.points+'</div>';
  openFeature('حالة المساعد','الإعدادات على جهازك، والردود من السيرفر.',rows+
   '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button class="primary" type="button" onclick="openSettings()">الإعدادات</button><button class="mini" type="button" onclick="openChat(\'daily\')">افتح المحادثة</button></div>');
@@ -630,6 +651,7 @@ function authSave(){save(K_AUTH,state.auth)}
 async function apiCall(path,opt){
  opt=opt||{};
  var headers={'Content-Type':'application/json'};
+ if(opt.headers){for(var hk in opt.headers)headers[hk]=opt.headers[hk]}
  if(opt.auth!==false&&state.auth&&state.auth.token)headers['Authorization']='Bearer '+state.auth.token;
  var res;
  try{
@@ -657,7 +679,7 @@ async function registerAccount(email,password,auto){
  state.auth={token:d.token,email:d.email,password:auto?password:'',auto:!!auto,points:d.points};
  authSave();setServerPoints(d.points);return d;
 }
-async function loginAccount(email,password,auto){
+async function loginAccount(email,password,auto){ setTimeout(function(){refreshMe()},1500);
  var d=await apiCall('/api/login',{method:'POST',auth:false,body:{email:email,password:password}});
  state.auth={token:d.token,email:d.email,password:auto?password:'',auto:!!auto,points:d.points};
  authSave();setServerPoints(d.points);return d;
@@ -667,7 +689,7 @@ async function ensureAccount(){
   try{
    var me=await apiCall('/api/me');
    if(me&&me.email)state.auth.email=me.email;
-   authSave();setServerPoints(me.points);return true;
+   authSave();applyMe(me);return true;
   }catch(e){
    if(e.kind==='offline')return false;
    if(e.status===401){
