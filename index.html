@@ -435,6 +435,11 @@ function msgHTML(m,i){
   if(m.sources&&m.sources.length){
    extra+='<div class="hintline"><b>المصادر:</b>'+m.sources.map(function(s){return '<br><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>'}).join('')+'</div>';
   }
+  if(!m.temp){
+   extra+='<button class="mbtn" type="button" onclick="fileAt('+i+')">📄 تنزيل كملف</button>';
+   extra+='<button class="mbtn" type="button" onclick="pushAt('+i+')">🐙 ارفع على GitHub</button>';
+   if(/```/.test(String(m.text||'')))extra+='<button class="mbtn" type="button" onclick="deployAt('+i+')">☁️ انشر على Cloudflare</button>';
+  }
   extra+='<button class="mbtn" type="button" onclick="speakAt('+i+')">🔊 اسمعه</button>';
   extra+='<button class="mbtn" type="button" onclick="googleIt('+i+')">🔎 ابحث في جوجل</button>';
  }
@@ -793,6 +798,108 @@ async function doVideo(text,s){
  }
  chat.busy=false;renderLog();renderChatStatus();
 }
+
+/* ============ الربط: GitHub و Cloudflare ============ */
+var K_REPO='myai_repo_v1';
+function repoName(){try{return localStorage.getItem(K_REPO)||'my-ai-files'}catch(e){return 'my-ai-files'}}
+function setRepo(v){try{localStorage.setItem(K_REPO,String(v||'').trim()||'my-ai-files')}catch(e){}}
+async function connStatus(){
+ try{var r=await fetch(MEDIA_BASE+'/api/conn/status',{headers:{'Authorization':'Bearer '+((state.auth&&state.auth.token)||'')}});if(!r.ok)return null;return await r.json()}catch(e){return null}
+}
+function firstCode(t){var m=String(t||'').match(/```[a-zA-Z]*\n([\s\S]*?)```/);return m?m[1]:null}
+function langOf(t){var m=String(t||'').match(/```([a-zA-Z]+)/);return m?m[1].toLowerCase():''}
+function extFor(l){
+ if(l==='js'||l==='javascript')return 'js';if(l==='py'||l==='python')return 'py';if(l==='html')return 'html';
+ if(l==='css')return 'css';if(l==='json')return 'json';if(l==='ts'||l==='typescript')return 'ts';
+ if(l==='sh'||l==='bash')return 'sh';if(l==='sql')return 'sql';if(l==='yml'||l==='yaml')return 'yml';
+ return 'md';
+}
+function fileAt(i){
+ var s=session(chat.persona),m=s.msgs[i];if(!m)return;
+ var code=firstCode(m.text),ext=code?extFor(langOf(m.text)):'md';
+ var name='myai-'+new Date().toISOString().slice(0,10)+'-'+uid().slice(-4)+'.'+ext;
+ var blob=new Blob([code||String(m.text||'')],{type:'text/plain;charset=utf-8'});
+ var u=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(function(){URL.revokeObjectURL(u)},20000);
+ notify('اتنزّل الملف: '+name);
+}
+async function pushAt(i){
+ var s=session(chat.persona),m=s.msgs[i];if(!m)return;
+ var code=firstCode(m.text),ext=code?extFor(langOf(m.text)):'md';
+ var path='myai/'+new Date().toISOString().slice(0,10)+'-'+uid().slice(-4)+'.'+ext;
+ notify('برفع على GitHub…');
+ try{
+  var r=await mediaCall('/api/gh/push',{repo:repoName(),path:path,content:code||String(m.text||''),message:'Add file from MY AI'});
+  m.note=(m.note?m.note+' · ':'')+'اترفع على GitHub: '+r.repo+'/'+r.path;
+  m.sources=(m.sources||[]).concat([{title:r.path,url:r.url}]);
+  renderLog();notify('اترفع على GitHub');
+ }catch(e){
+  if((e&&e.message)==='github_not_connected'){notify('اربط GitHub الأول');openConnect();return}
+  var mm=mediaErr(e);notify(mm.title);
+ }
+}
+async function deployAt(i){
+ var s=session(chat.persona),m=s.msgs[i];if(!m)return;
+ var code=firstCode(m.text);if(!code){notify('مفيش كود في الرسالة دي');return}
+ notify('بنشر على Cloudflare…');
+ try{
+  var r=await mediaCall('/api/cf/deploy',{name:'my-ai-code',code:code});
+  m.note=(m.note?m.note+' · ':'')+'اتنشر على Cloudflare'+(r.url?' ('+r.url+')':'');
+  if(r.url)m.sources=(m.sources||[]).concat([{title:'الرابط',url:r.url}]);
+  renderLog();notify(r.url?'اتنشر: '+r.url:'اتنشر');
+ }catch(e){
+  if((e&&e.message)==='cf_not_connected'){notify('اربط Cloudflare الأول');openConnect();return}
+  notify(mediaErr(e).title);
+ }
+}
+async function openConnect(){
+ var st=await connStatus();
+ var gh = st&&st.github&&st.github.connected
+  ? '<div class="okbox">GitHub متوصل باسم <b dir="ltr">@'+esc(st.github.login)+'</b></div>'
+  : '<div class="hintline">لسه مش متوصل. الربط مرة واحدة بس.</div><div class="row" style="margin-top:8px"><button class="primary" type="button" onclick="ghStart()">اربط GitHub</button></div><div id="ghBox"></div>';
+ var cf = st&&st.cloudflare&&st.cloudflare.connected
+  ? '<div class="okbox">Cloudflare متوصل: <b dir="ltr">'+esc(st.cloudflare.account_name)+'</b></div>'
+  : '<div class="hintline">الصق التوكن مرة واحدة، ومش هيتعرض تاني.</div><input class="feature-field" id="cfTok" type="password" dir="ltr" placeholder="Cloudflare API Token" style="margin-top:8px"><div class="row" style="margin-top:8px"><button class="primary" type="button" onclick="cfSave()">احفظ</button></div><div class="hintline">من dash.cloudflare.com ← My Profile ← API Tokens ← Create Token ← قالب Edit Cloudflare Workers.</div>';
+ openFeature('الربط','مرة واحدة، وبعدها التطبيق يتصرف',
+  '<div class="section-title" style="margin:6px 3px 8px"><h2 style="font-size:15px">GitHub</h2></div>'+gh+
+  '<div class="section-title" style="margin:22px 3px 8px"><h2 style="font-size:15px">Cloudflare</h2></div>'+cf+
+  '<div class="section-title" style="margin:22px 3px 8px"><h2 style="font-size:15px">المستودع</h2></div>'+
+  '<input class="feature-field" id="connRepo" dir="ltr" value="'+esc(repoName())+'" onchange="setRepo(this.value)">'+
+  '<div class="hintline">اسم المستودع اللي الملفات بتترفع عليه. لو مش موجود بيتعمل لوحده.</div>');
+}
+async function ghStart(){
+ var box=el('ghBox');if(box)box.innerHTML='<div class="hintline">بجهّز الكود…</div>';
+ var d=null;
+ try{d=await mediaCall('/api/gh/start',{})}catch(e){notify('مش قادر أبدأ الربط');return}
+ if(!d||!d.user_code){notify('مش قادر أبدأ الربط');return}
+ if(box)box.innerHTML='<div class="okbox" style="margin-top:10px">افتح <a href="'+esc(d.verification_uri)+'" target="_blank" rel="noopener">github.com/login/device</a> واكتب الكود:<div style="font-size:22px;letter-spacing:3px;font-weight:700;margin-top:6px" dir="ltr">'+esc(d.user_code)+'</div><div class="hintline">بستنى الموافقة…</div></div>';
+ pollGh(d.device_code,d.interval||5);
+}
+async function pollGh(dc,iv){
+ for(var k=0;k<40;k++){
+  await new Promise(function(r){setTimeout(r,iv*1000)});
+  var r=null;
+  try{r=await mediaCall('/api/gh/poll',{device_code:dc})}catch(e){break}
+  if(r&&r.connected){notify('GitHub اتوصل');openConnect();return}
+  if(!r||!r.pending)break;
+ }
+ notify('الربط ماتمّش، جرّب تاني');
+}
+async function cfSave(){
+ var f=el('cfTok'),v=f?f.value.trim():'';
+ if(!v){notify('الصق التوكن الأول');return}
+ notify('بتأكد التوكن…');
+ try{
+  var r=await mediaCall('/api/cf/connect',{token:v});
+  if(f)f.value='';
+  notify('Cloudflare اتوصل: '+r.account_name);openConnect();
+ }catch(e){
+  if((e&&e.message)==='cf_token_invalid')notify('التوكن مش صح');
+  else if((e&&e.message)==='cf_no_account')notify('التوكن مش عليه حساب');
+  else notify(mediaErr(e).title);
+ }
+}
 function openCompanions(){
  var g=document.querySelector('section.grid');
  openFeature('الرفقاء','اختار رفيقك',g?'<section class="grid">'+g.innerHTML+'</section>':'');
@@ -881,6 +988,9 @@ function removeOwnKey(){drop(K_OWNKEY);notify('اتمسح');renderChatStatus();o
 function openSettings(){
  openFeature('الإعدادات',state.keyMode==='own'?'حسابك شغال بمفتاحك الخاص.':'الردود بتيجي من سيرفر MY AI — مفيش مفاتيح ولا إعدادات معقدة.',
   (state.keyMode==='own'?ownKeyBox():'<div class="okbox">المحادثة جاهزة — مش محتاج أي مفتاح.</div>')+
+  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">الربط</h2></div>'+
+  '<div class="hintline">اربط GitHub و Cloudflare مرة واحدة عشان التطبيق ينزّل الملفات ويرفع الكود لوحده.</div>'+
+  '<div class="row" style="margin-top:8px"><button class="mini" type="button" onclick="openConnect()">GitHub و Cloudflare</button></div>'+
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">وضع الأمن السيبراني</h2></div>'+
   '<div class="row" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="hintline" style="margin:0;flex:1">يجهّز المساعد لشغل الأمن المصرّح: الثغرات، سكربتات الفحص والحماية، تحليل اللوجات، وقواعد الكشف.</div><button class="mini" type="button" onclick="toggleSec()" style="border-color:'+(secOn()?'#ff142e':'#555')+';color:'+(secOn()?'#ff2a45':'#bbb')+'">'+(secOn()?'شغال ✓':'مقفول')+'</button></div>'+
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">سرعة الرد</h2></div>'+modelChooser()+
