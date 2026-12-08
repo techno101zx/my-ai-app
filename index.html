@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#080808">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MY AI">
+<meta name="application-name" content="MY AI">
 <title>MY AI</title>
 <style>
 
@@ -205,7 +211,7 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 <div class="toast" id="toast"></div>
 <script>
 /* ============ التخزين المحلي ============ */
-var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1', K_USED='myai_used_codes_v1', K_AD='myai_ad_v1', K_AUTH='myai_auth_v1';
+var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1', K_USED='myai_used_codes_v1', K_AD='myai_ad_v1', K_AUTH='myai_auth_v1', K_ADLEFT='myai_adleft_v1';
 function load(k,def){try{var v=localStorage.getItem(k);return v===null?def:JSON.parse(v)}catch(e){return def}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 function drop(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -214,7 +220,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function escapeHTML(s){return esc(s)}
 function el(id){return document.getElementById(id)}
 
-var state={key:load(K_KEY,''),keys:load(K_KEYS,[]),keyIndex:Number(load(K_KEYIDX,0))||0,memory:load(K_MEM,[]),notes:load(K_NOTES,[]),points:(function(){var v=load(K_POINTS,null);return v===null?1000:Number(v)||0})(),usedCodes:(function(){var v=load(K_USED,[]);return Array.isArray(v)?v:[]})(),ad:load(K_AD,null),search:load(K_SEARCH,false)===true,model:String(load(K_MODEL,'gemini-3.5-flash-lite')||'gemini-3.5-flash-lite'),keyState:'unknown',lastTest:null};
+var state={key:load(K_KEY,''),keys:load(K_KEYS,[]),keyIndex:Number(load(K_KEYIDX,0))||0,memory:load(K_MEM,[]),notes:load(K_NOTES,[]),points:(function(){var v=load(K_POINTS,null);return v===null?1000:Number(v)||0})(),usedCodes:(function(){var v=load(K_USED,[]);return Array.isArray(v)?v:[]})(),ad:load(K_AD,null),adLeft:(function(){var v=load(K_ADLEFT,null);return v===null?5:(Number(v)||0)})(),search:load(K_SEARCH,false)===true,model:String(load(K_MODEL,'gemini-3.5-flash-lite')||'gemini-3.5-flash-lite'),keyState:'unknown',lastTest:null};
 if(typeof state.key!=='string')state.key='';
 if(!Array.isArray(state.memory))state.memory=[];
 if(!Array.isArray(state.notes))state.notes=[];
@@ -945,8 +951,26 @@ function adLeft(){
  if(!a||a.date!==d)return AD_DAILY_MAX;
  return Math.max(0,AD_DAILY_MAX-(Number(a.count)||0));
 }
-function watchAd(){
- notify('نقاط الإعلان لسه مش موصولة بالسيرفر');
+function adLeftCount(){return typeof state.adLeft==='number'?state.adLeft:AD_DAILY_MAX}
+function setAdLeft(n){if(typeof n==='number'){state.adLeft=n;save(K_ADLEFT,n)}}
+async function watchAd(){
+ var btn=el('adBtn');if(btn)btn.disabled=true;
+ try{
+  var d=await apiCall('/api/ad-reward',{method:'POST',body:{}});
+  setServerPoints(d.points);
+  setAdLeft(d.rewards_left);
+  openPoints();
+  notify('اتضاف '+d.added+' نقطة');
+ }catch(e){
+  if(e&&e.data&&e.data.error==='daily_limit'){
+   if(typeof e.data.points==='number')setServerPoints(e.data.points);
+   setAdLeft(e.data.rewards_left);
+   openPoints();
+   notify('وصلت لحد الإعلانات النهاردة — جرّب بكرة');
+  }else if(e&&e.status===401){notify('الحساب محتاج تسجيل دخول تاني')}
+  else if(e&&e.kind==='offline'){notify('مش قادر أوصل للسيرفر')}
+  else{notify('الإعلان مش متاح دلوقتي')}
+ }finally{var b2=el('adBtn');if(b2)b2.disabled=false}
 }
 function openPoints(){
  refreshPoints();
@@ -969,8 +993,8 @@ function openPoints(){
   '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">مساحة إعلان</h2></div>'+
   '<div class="feature-option" style="cursor:default"><span class="ficon">📺</span><strong>مساحة إعلان (مؤقتة)</strong>'+
   '<small>المكان فاضي دلوقتي. الإعلانات الحقيقية محتاجة حساب AdSense موافق عليه، ونقاط الإعلان محتاجة السيرفر يضيفها.</small></div>'+
-  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="watchAd()">نقاط الإعلان</button></div>'+
-  '<div class="hintline">الإعلان لسه مش موصول بنظام النقاط — قولي لو عايز أشغّله.</div>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" id="adBtn" onclick="watchAd()">خد '+AD_REWARD+' نقطة</button></div>'+
+  '<div class="hintline">باقي '+adLeftCount()+' من '+AD_DAILY_MAX+' مرات النهاردة.</div>'+
   '<div class="section-title" style="margin:22px 3px 8px"><h2 style="font-size:15px">عندك كود؟</h2></div>'+
   '<input class="feature-field" id="codeInput" dir="ltr" placeholder="MYAI-XX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="off">'+
   '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" id="redeemBtn" onclick="redeemCode()">استخدم الكود</button></div>'+
@@ -1272,6 +1296,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFeature
  setTimeout(function(){var s=document.getElementById('splash');if(s)s.classList.add('hide')},1900);
  var v=el('pointsVal');if(v)v.textContent=String(state.points);
  setKeyState('unknown');
+ if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){})},1500);
+ }
  setTimeout(function(){
   ensureAccount().then(function(ok){if(!ok)notify('مش قادر أوصل بالسيرفر — النقاط محتاجة نت')});
  },300);
