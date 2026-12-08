@@ -165,8 +165,8 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 .bigcard{margin-bottom:14px}
 .bigcard svg{color:#ff5367}
 
-.tb{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:0}
-.tb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:1px solid #5b2330;border-radius:12px;background:#140a0d;color:#eee;font-family:inherit;font-size:10.5px;line-height:1.2}
+.tb{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:0}
+.tb button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:1px solid #5b2330;border-radius:12px;background:#140a0d;color:#eee;font-family:inherit;font-size:10.5px;line-height:1.2}
 .tb button i{font-style:normal;display:block;height:22px}.bigicon svg{color:#ff5367}
 .tb button.on{border-color:#ff3a50;background:#3a0f19;color:#fff}
 .tb button.rec{border-color:#ff3a50;background:#7a0c1c;animation:pulse 1s infinite}
@@ -284,10 +284,16 @@ var PERSONAS={
 };
 function personaByName(name){return PERSONAS[name]||PERSONAS['Daily AI']}
 function personaById(id){for(var k in PERSONAS){if(PERSONAS[k].id===id)return PERSONAS[k]}return PERSONAS['Daily AI']}
+var K_SEC='myai_sec_v1';
+function secOn(){try{return localStorage.getItem(K_SEC)==='1'}catch(e){return false}}
+function toggleSec(){var v=!secOn();try{localStorage.setItem(K_SEC,v?'1':'0')}catch(e){}openSettings();notify(v?'وضع الأمن شغال':'وضع الأمن اتقفل')}
 function systemPrompt(p){
   var s=BASE_PROMPT+'\n'+p.prompt;
   if(state.memory.length){
     s+='\n\nمعلومات عن المستخدم طلب منك تفتكرها في كل محادثة (استخدمها لما تكون مفيدة في الرد، ومتقولش إنك بتقرأها من ملف):\n'+state.memory.map(function(m){return '- '+m.text}).join('\n');
+  }
+  if(secOn()){
+    s+='\n\nوضع الأمن السيبراني شغال، والمستخدم شغال في مجال الأمن السيبراني. جاوب أسئلة الأمن بعمق وعمليًا زي خبير: اشرح الثغرة وسببها وإزاي تتصلح، اكتب سكربتات الفحص والتقوية وتحليل اللوجات وقواعد الكشف (YARA و Sigma و Snort) كاملة وجاهزة للتشغيل، اشرح خطوات اختبار الاختراق على الأنظمة اللي المستخدم بيملكها أو مصرّح له باختبارها، وحل مسائل CTF خطوة بخطوة. لو مش واضح إن الهدف بتاعه أو مصرّح له بيه، اسأله الأول عن نطاق العمل والتصريح، ولو مفيش تصريح ارفض الاختبار على الهدف ده واعرض مساعدة دفاعية بدالها.';
   }
   return s;
 }
@@ -384,6 +390,7 @@ function chatMarkup(){
  return '<div class="tb" id="chatTb">'+
  '<button type="button" onclick="pickImage(false)"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></i>صورة</button>'+
  '<button type="button" onclick="pickImage(true)"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg></i>تصوير</button>'+
+ '<button type="button" id="tbDraw" onclick="setMode(\'draw\')"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></i>ارسم</button>'+
  '<button type="button" id="tbVideo" onclick="setMode(\'video\')"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10.5l5-3v9l-5-3z"/></svg></i>فيديو</button>'+
  '<button type="button" id="tbCode" onclick="setMode(\'code\')"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/></svg></i>كود</button>'+
  '<button type="button" id="tbRec" onclick="toggleRec()"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i>صوت</button>'+
@@ -430,7 +437,8 @@ function msgHTML(m,i){
   extra+='<button class="mbtn" type="button" onclick="googleIt('+i+')">🔎 ابحث في جوجل</button>';
  }
  var btn=m.role==='user'?'<button class="mbtn" type="button" onclick="rememberAt('+i+')">📌 افتكر ده</button>':'';
- var body=(m.role==='ai'?fmtText(m.text):((m.img?'<img class="mthumb" alt="" src="'+m.img+'">':'')+esc(m.text)));
+ var media='<div style="display:block;margin:0 0 6px">'+(m.video?'<video controls playsinline class="mthumb" src="'+m.video+'"></video>':'')+(m.role==='ai'&&m.img?'<img class="mthumb" alt="" src="'+m.img+'">':'')+(m.dl?'<div style="margin-top:8px"><a class="mbtn" style="display:inline-block;text-decoration:none" download="'+m.dl.name+'" href="'+m.dl.href+'">تحميل '+m.dl.name+'</a></div>':'')+'</div>';
+ var body=media+(m.role==='ai'?fmtText(m.text):((m.img?'<img class="mthumb" alt="" src="'+m.img+'">':'')+esc(m.text)));
  return '<div class="gemma-msg '+m.role+'">'+body+btn+extra+'</div>';
 }
 function fmtText(t){
@@ -483,6 +491,7 @@ async function sendChat(preset){
   s.msgs.push({role:'err',title:'مش قادر أوصل للسيرفر',hint:'اتأكد من النت وجرّب تاني.',raw:''});
   renderLog();return;
  }
+ if(chat.mode==='draw'){await doDraw(text,s);return}
  if(state.points<POINT_COST){
   s.msgs.push({role:'err',title:'النقاط خلصت',hint:'كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» فوق واستخدم كود أو شوف إعلان.',raw:''});
   renderLog();return;
@@ -491,6 +500,7 @@ async function sendChat(preset){
   s.msgs.push({role:'err',title:'محتاج مفتاحك',hint:'حسابك شغال بمفتاحك الخاص. افتح «الإعدادات» وحط مفتاح Gemini بتاعك.',raw:''});
   renderLog();return;
  }
+ if(chat.mode==='video'){await doVideo(text,s);return}
  var hist=[];
  for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user'||m.role==='ai')hist.push({role:m.role==='user'?'user':'model',text:m.text})}
  hist.push({role:'user',text:text});
@@ -537,14 +547,14 @@ function option(icon,title,desc,fn){return '<button class="feature-option" type=
 
 /* ============ شريط أدوات المحادثة ============ */
 var K_SAVED='myai_saved_v1';
-var MODE_INFO={video:{ph:'صف الفيديو اللي عايزه…',sys:'\n\nوضع الفيديو: المستخدم عايز فيديو. اكتب سيناريو كامل مقسّم لمشاهد (مدة كل مشهد، الصورة، الكلام، الموسيقى) + وصف إنجليزي قصير لكل مشهد يقدر ينسخه في أي مولّد فيديو. وضّح بصراحة إنك بتكتب السيناريو والوصف مش بتطلّع ملف فيديو.'},code:{ph:'اكتب الكود اللي محتاجه…',sys:'\n\nوضع الكود: اكتب كود نضيف يشتغل، جوّه كتل ``` مع اسم اللغة، وبعده شرح قصير بالعربي. لو في افتراضات اذكرها.'}};
+var MODE_INFO={draw:{ph:'صف الصورة اللي عايز أرسمها…',sys:''},video:{ph:'موضوع الفيديو (قول «بصوت» لتعليق صوتي إنجليزي)…',sys:''},code:{ph:'اكتب الكود اللي محتاجه…',sys:'\n\nوضع الكود: اكتب كود نضيف يشتغل جوّه كتل ``` مع اسم اللغة. بعد الكود اكتب «طريقة التشغيل» خطوة بخطوة: المتطلبات، أوامر التثبيت والتشغيل بالظبط، وإيه اللي المفروض يظهر. أنت مش بتنفّذ الكود بنفسك، فوضّح كده لو سأل.'}};
 function modePrompt(){return chat.mode&&MODE_INFO[chat.mode]?MODE_INFO[chat.mode].sys:''}
 function setMode(m){
  chat.mode=(chat.mode===m?'':m);
  var ta=el('chatInput');
  if(ta)ta.placeholder=chat.mode?MODE_INFO[chat.mode].ph:(chat.img?'اكتب سؤالك عن الصورة…':'اكتب رسالتك هنا…');
- ['video','code'].forEach(function(k){var b=el(k==='video'?'tbVideo':'tbCode');if(b)b.classList.toggle('on',chat.mode===k)});
- if(chat.mode)notify(chat.mode==='video'?'وضع الفيديو: هكتبلك سيناريو ومشاهد جاهزة':'وضع الكود شغال');
+ ['draw','video','code'].forEach(function(k){var b=el(k==='draw'?'tbDraw':(k==='video'?'tbVideo':'tbCode'));if(b)b.classList.toggle('on',chat.mode===k)});
+ if(chat.mode)notify(chat.mode==='video'?'وضع الفيديو: هعمل فيديو حقيقي تنزّله':(chat.mode==='draw'?'وضع الرسم: وصف الصورة وهرسمها':'وضع الكود شغال'));
 }
 function pickImage(cam){var f=el(cam?'camFile':'imgFile');if(f){f.value='';f.click()}}
 function onImgPicked(inp){
@@ -627,6 +637,134 @@ function openSavedItem(id){
  openChat(p.id);
 }
 function delSaved(id){save(K_SAVED,savedList().filter(function(x){return x.id!==id}));openSaved()}
+/* ============ رسم وفيديو حقيقي ============ */
+var MEDIA_BASE='https://myai-media.techno101zx.workers.dev';
+async function mediaCall(path,body){
+ var res;
+ try{res=await fetch(MEDIA_BASE+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+((state.auth&&state.auth.token)||'')},body:JSON.stringify(body)})}
+ catch(e){var o=new Error('offline');o.kind='offline';throw o}
+ var d=null;try{d=await res.json()}catch(e){}
+ if(!res.ok){var er=new Error((d&&d.error)||('http_'+res.status));er.data=d;throw er}
+ return d||{};
+}
+function mediaErr(e){
+ var c=(e&&e.message)||'';
+ if(c==='offline')return {title:'مفيش اتصال بالإنترنت',hint:'اتأكد من النت وجرّب تاني.'};
+ if(c==='rate_limited')return {title:'بتبعت بسرعة',hint:'استنى دقيقة وجرّب تاني.'};
+ if(c==='unauthorized')return {title:'الحساب محتاج تسجيل دخول',hint:'افتح «حسابي» وسجّل دخول.'};
+ return {title:'معرفتش أكمّل',hint:'السيرفر مشغول دلوقتي. جرّب تاني بعد شوية.'};
+}
+async function doDraw(text,s){
+ chat.busy=true;
+ s.msgs.push({role:'user',text:text});
+ var tmp={role:'ai',text:'برسم الصورة… ممكن ياخد 10 ثواني',temp:true};s.msgs.push(tmp);renderLog();
+ try{
+  var r=await mediaCall('/api/image',{prompt:text});
+  s.msgs.splice(s.msgs.indexOf(tmp),1);
+  s.msgs.push({role:'ai',text:'الصورة جاهزة.',img:r.image,dl:{href:r.image,name:'myai-image.jpg'},note:null,sources:[]});
+ }catch(e){
+  s.msgs.splice(s.msgs.indexOf(tmp),1);var m=mediaErr(e);
+  s.msgs.push({role:'err',title:m.title,hint:m.hint,raw:''});
+ }
+ chat.busy=false;renderLog();
+}
+function loadImg(src){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=rej;i.src=src})}
+function wrapLines(ctx,txt,maxW){
+ var words=String(txt).split(/\s+/),lines=[],cur='';
+ words.forEach(function(w){var t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}else cur=t});
+ if(cur)lines.push(cur);return lines.slice(0,4);
+}
+function parsePlan(t){
+ var sc=[],title='';
+ String(t||'').split('\n').forEach(function(l){
+  l=l.trim();
+  if(/^TITLE\s*\|/i.test(l)){title=l.split('|').slice(1).join('|').trim();return}
+  if(/^SCENE\s*\|/i.test(l)){var p=l.split('|');if(p.length>=3)sc.push({prompt:(p[1]||'').trim(),caption:(p[2]||'').trim(),narration:(p[3]||'').trim()})}
+ });
+ return sc.length?{title:title,scenes:sc}:null;
+}
+async function doVideo(text,s){
+ if(!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream)){
+  s.msgs.push({role:'user',text:text});s.msgs.push({role:'err',title:'جهازك مش بيدعم تسجيل الفيديو',hint:'جرّب من متصفح كروم حديث.',raw:''});renderLog();return;
+ }
+ chat.busy=true;
+ s.msgs.push({role:'user',text:text});
+ var wantVoice=/بصوت|تعليق صوتي|narrat|voice ?over/i.test(text);
+ var tmp={role:'ai',text:'بكتب سيناريو الفيديو…',temp:true};s.msgs.push(tmp);renderLog();
+ function prog(t){tmp.text=t;renderLog()}
+ try{
+  var sys='أنت مخرج فيديو قصير. ارجع سطور بس بالشكل ده بالظبط وبدون أي كلام تاني: سطر أول TITLE|عنوان بالعربي. وبعده 4 سطور، كل سطر: SCENE|English image prompt vivid with no text in the image|جملة عربي قصيرة تظهر على الشاشة (حد أقصى 12 كلمة)|one short English narration sentence';
+  var r=await apiCall('/api/chat',{method:'POST',headers:(state.keyMode==='own'?{'X-User-Key':ownKey()}:undefined),body:{messages:[{role:'user',text:'موضوع الفيديو: '+text}],system:sys,model:'fast'}});
+  setServerPoints(r.points);
+  var plan=parsePlan(r.reply);
+  if(!plan)throw new Error('plan_failed');
+  var scenes=plan.scenes.slice(0,4),imgs=[],auds=[];
+  for(var i=0;i<scenes.length;i++){
+   prog('برسم المشهد '+(i+1)+' من '+scenes.length+'…');
+   var im=await mediaCall('/api/image',{prompt:String(scenes[i].prompt||text).slice(0,300)});
+   imgs.push(await loadImg(im.image));
+  }
+  var ac=null,dest=null;
+  if(wantVoice){
+   prog('بجهّز الصوت (إنجليزي)…');
+   var AC=window.AudioContext||window.webkitAudioContext;ac=new AC();dest=ac.createMediaStreamDestination();
+   for(var k=0;k<scenes.length;k++){
+    try{
+     var tr=await mediaCall('/api/tts',{text:String(scenes[k].narration||'').slice(0,300)});
+     var ab=await (await fetch(tr.audio)).arrayBuffer();
+     auds.push(await new Promise(function(res,rej){ac.decodeAudioData(ab,res,rej)}));
+    }catch(e){auds.push(null)}
+   }
+  }
+  prog('بجمّع الفيديو…');
+  var W=540,H=960,cv=document.createElement('canvas');cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
+  var stream=cv.captureStream(30);
+  if(dest&&auds.some(function(a){return a}))dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
+  var types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'],mt='';
+  for(var q=0;q<types.length;q++){if(MediaRecorder.isTypeSupported(types[q])){mt=types[q];break}}
+  var rec=new MediaRecorder(stream,mt?{mimeType:mt}:undefined),chunks=[];
+  rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+  var done=new Promise(function(res){rec.onstop=res});
+  var durs=scenes.map(function(_,i){return auds[i]?Math.max(3,auds[i].duration+0.6):4});
+  var total=durs.reduce(function(a,b){return a+b},0);
+  var t0=performance.now(),startAt=ac?ac.currentTime+0.2:0,off=0;
+  if(ac){for(var a=0;a<auds.length;a++){if(auds[a]){var sr=ac.createBufferSource();sr.buffer=auds[a];sr.connect(dest);sr.start(startAt+off);}off+=durs[a]}}
+  rec.start(250);
+  await new Promise(function(finish){
+   function frame(){
+    var el_=(performance.now()-t0)/1000;
+    if(el_>=total){finish();return}
+    var idx=0,acc=0;while(idx<durs.length-1&&el_>=acc+durs[idx]){acc+=durs[idx];idx++}
+    var u=(el_-acc)/durs[idx],img=imgs[idx];
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+    var sc=Math.max(W/img.width,H/img.height)*(1.02+0.14*(idx%2?1-u:u));
+    var dw=img.width*sc,dh=img.height*sc,px=(idx%2?-1:1)*(u-0.5)*40;
+    ctx.drawImage(img,(W-dw)/2+px,(H-dh)/2,dw,dh);
+    var cap=String(scenes[idx].caption||'');
+    ctx.font='bold 30px Tahoma,Arial,sans-serif';ctx.direction='rtl';ctx.textAlign='center';
+    var lines=wrapLines(ctx,cap,W-70),bh=lines.length*42+34,by=H-bh-70;
+    ctx.fillStyle='rgba(0,0,0,0.62)';ctx.fillRect(24,by,W-48,bh);
+    ctx.fillStyle='#fff';lines.forEach(function(l,li){ctx.fillText(l,W/2,by+44+li*42)});
+    ctx.fillStyle='#ff2a45';ctx.fillRect(0,H-8,W*(el_/total),8);
+    setTimeout(frame,33);
+   }
+   frame();
+  });
+  rec.stop();await done;
+  try{if(ac)ac.close()}catch(e){}
+  var ext=/mp4/.test(mt)?'mp4':'webm',blob=new Blob(chunks,{type:mt||'video/webm'}),url=URL.createObjectURL(blob);
+  s.msgs.splice(s.msgs.indexOf(tmp),1);
+  s.msgs.push({role:'ai',text:String(plan.title||'الفيديو جاهز')+(wantVoice?'\nالصوت إنجليزي (الخادم مش بيدعم صوت عربي).':'\nالفيديو بكابشن عربي. قول «بصوت» لو عايز تعليق صوتي إنجليزي.'),video:url,dl:{href:url,name:'myai-video.'+ext},note:null,sources:[]});
+ }catch(e){
+  var ix=s.msgs.indexOf(tmp);if(ix>=0)s.msgs.splice(ix,1);
+  var code=(e&&e.data&&e.data.error)||(e&&e.message)||'',m=mediaErr(e);
+  if(code==='no_points'){m={title:'النقاط خلصت',hint:'استخدم كود أو شوف إعلان.'}}
+  else if(code==='key_required'){m={title:'محتاج مفتاحك',hint:'افتح «الإعدادات» وحط مفتاح Gemini بتاعك.'}}
+  else if(code==='plan_failed'){m={title:'السيناريو مطلعش مظبوط',hint:'جرّب تاني بوصف أبسط.'}}
+  s.msgs.push({role:'err',title:m.title,hint:m.hint,raw:''});
+ }
+ chat.busy=false;renderLog();renderChatStatus();
+}
 function openCompanions(){
  var g=document.querySelector('section.grid');
  openFeature('الرفقاء','اختار رفيقك',g?'<section class="grid">'+g.innerHTML+'</section>':'');
@@ -715,6 +853,8 @@ function removeOwnKey(){drop(K_OWNKEY);notify('اتمسح');renderChatStatus();o
 function openSettings(){
  openFeature('الإعدادات',state.keyMode==='own'?'حسابك شغال بمفتاحك الخاص.':'الردود بتيجي من سيرفر MY AI — مفيش مفاتيح ولا إعدادات معقدة.',
   (state.keyMode==='own'?ownKeyBox():'<div class="okbox">المحادثة جاهزة — مش محتاج أي مفتاح.</div>')+
+  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">وضع الأمن السيبراني</h2></div>'+
+  '<div class="row" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="hintline" style="margin:0;flex:1">يجهّز المساعد لشغل الأمن المصرّح: الثغرات، سكربتات الفحص والحماية، تحليل اللوجات، وقواعد الكشف.</div><button class="mini" type="button" onclick="toggleSec()" style="border-color:'+(secOn()?'#ff142e':'#555')+';color:'+(secOn()?'#ff2a45':'#bbb')+'">'+(secOn()?'شغال ✓':'مقفول')+'</button></div>'+
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">سرعة الرد</h2></div>'+modelChooser()+
   '<div class="hintline">«سريع» بيرد أسرع، و«أذكى» بيرد أعمق وبطيء شوية.</div>'+
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">النقاط</h2></div>'+
