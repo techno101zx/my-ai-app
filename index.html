@@ -376,14 +376,14 @@ function chatMarkup(){
  '<div class="gemma-chat"><div class="gemma-log" id="chatLog" aria-live="polite"></div>'+
  '<div class="gemma-compose"><textarea class="feature-field" id="chatInput" rows="2" placeholder="اكتب رسالتك هنا…"></textarea>'+
  '<button class="primary" type="button" onclick="sendChat()">إرسال</button></div>'+
- '<div class="gemma-hint">الردود بتيجي من Gemini بمفتاحك المحفوظ على جهازك. مفيش رد وهمي: لو المفتاح غلط أو النت واقف أو الحصة خلصت، هيظهرلك سبب المشكلة.</div></div>';
+ '</div>';
 }
 function renderChatStatus(){
  var t=el('chatStatusText'), b=el('chatStatusBtn'), st=el('chatStatus');
  if(!t)return;
  var dot=st?st.querySelector('.gemma-dot'):null;
  var msg,show=false,on=false;
- if(!state.key){msg='محتاج مفتاح Gemini الأول — المحادثة مش هتشتغل من غيره';show=true}
+ if(!state.key){msg='محتاج مفتاحك الأول — المحادثة مش هتشتغل من غيره';show=true}
  else if(state.keyState==='ok'){msg='المفتاح متوصل — جاهز للرد';on=true}
  else if(state.keyState==='bad'){msg='المفتاح مرفوض من جوجل — افتح الإعدادات وغيّره';show=true}
  else if(state.keyState==='quota'){msg='خلصت الحصة المجانية دلوقتي — استنى شوية';show=true}
@@ -433,7 +433,7 @@ function openChat(id,preset){
    var box=el('chatInput');
    if(box){box.value=preset;box.focus()}
    renderChatStatus();
-   notify('محتاج مفتاح Gemini الأول — النص محفوظ في الخانة');
+   notify('محتاج مفتاحك الأول — النص محفوظ في الخانة');
   }
  }
 }
@@ -441,7 +441,7 @@ async function sendChat(preset){
  var ta=el('chatInput');
  var text=(typeof preset==='string'?preset:(ta?ta.value:'')).trim();
  if(!text){notify('اكتب رسالتك الأول');return}
- if(!activeKey()){renderChatStatus();notify('محتاج مفتاح Gemini الأول — اضغط «المفتاح» فوق');return}
+ if(!activeKey()){renderChatStatus();notify('محتاج مفتاحك الأول — اضغط «المفتاح» فوق');return}
  if(chat.busy)return;
  if(ta)ta.value='';
  var p=personaById(chat.persona), s=session(p.id);
@@ -568,7 +568,7 @@ function comparePlayers(){
 <script>
 /* ============ الإعدادات ============ */
 function keyStatusBox(){
- if(!state.key)return '<div class="errbox">مفيش مفتاح محفوظ. المحادثة مش هتشتغل قبل ما تضيف مفتاح Gemini.</div>';
+ if(!state.key)return '<div class="errbox">مفيش مفتاح محفوظ. المحادثة مش هتشتغل قبل ما تضيف مفتاحك.</div>';
  if(state.keyState==='ok')return '<div class="okbox">المفتاح متوصل وجرّبناه بنجاح ✓</div>';
  if(state.keyState==='bad')return '<div class="errbox">المفتاح المحفوظ مرفوض من جوجل. اتأكد إنك نسخته كامل أو اعمل مفتاح جديد.</div>';
  return '<div class="note">المفتاح محفوظ على جهازك. اضغط «اختبار الاتصال» عشان نتأكد إنه شغال.</div>';
@@ -586,7 +586,7 @@ function keyRows(){
 function openSettings(){
  openFeature('الإعدادات','المفاتيح والذاكرة بيتحفظوا على جهازك بس.',
   '<div id="keyTop">'+keyStatusBox()+'</div>'+
-  '<label class="field-label" for="newKeyInput" style="display:block;font-size:12px;margin:14px 0 6px;color:#ccc">ضيف مفتاح Gemini</label>'+
+  '<label class="field-label" for="newKeyInput" style="display:block;font-size:12px;margin:14px 0 6px;color:#ccc">ضيف مفتاحك</label>'+
   '<input class="feature-field" id="newKeyInput" type="text" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="الصق المفتاح هنا">'+
   '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
    '<button class="primary" type="button" onclick="addKey()">أضف واختبر</button>'+
@@ -645,7 +645,7 @@ function testKeyAt(i){
 function openStatus(){
  var rows='';
  rows+='<div class="'+(state.key?(state.keyState==='ok'?'okbox':'note'):'errbox')+'">'+
-  (!state.key?'مفيش مفتاح محفوظ — المحادثة محتاجة مفتاح Gemini مجاني.':(state.keyState==='ok'?'المفتاح متوصل وشغال ✓':'المفتاح محفوظ على الجهاز، وهنختبره أول رسالة.'))+'</div>';
+  (!state.key?'مفيش مفتاح محفوظ — المحادثة محتاجة مفتاحك.':(state.keyState==='ok'?'المفتاح متوصل وشغال ✓':'المفتاح محفوظ على الجهاز، وهنختبره أول رسالة.'))+'</div>';
  rows+='<div class="hintline">النموذج: <span dir="ltr">gemini-4-hydrogen</span> · البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+' · الذاكرة: '+state.memory.length+' حقيقة · الملاحظات: '+state.notes.length+'</div>';
  openFeature('حالة المساعد','كل حاجة على جهازك.',rows+
   '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button class="primary" type="button" onclick="openSettings()">الإعدادات والمفتاح</button><button class="mini" type="button" onclick="openChat(\'daily\')">افتح المحادثة</button></div>');
