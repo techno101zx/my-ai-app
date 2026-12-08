@@ -720,7 +720,7 @@ async function doVideo(text,s){
   var W=540,H=960,cv=document.createElement('canvas');cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
   var stream=cv.captureStream(30);
   if(dest&&auds.some(function(a){return a}))dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
-  var types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'],mt='';
+  var types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'],mt='';
   for(var q=0;q<types.length;q++){if(MediaRecorder.isTypeSupported(types[q])){mt=types[q];break}}
   var rec=new MediaRecorder(stream,mt?{mimeType:mt}:undefined),chunks=[];
   rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
