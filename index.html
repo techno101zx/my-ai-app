@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080808">
+<title>MY AI</title>
+<style>
+
+:root{--red:#ff142e;--red2:#a90019;--black:#070707;--panel:#111114;--white:#f7f7f7;--gray:#999}
+*{box-sizing:border-box}
+body{margin:0;background:var(--black);color:var(--white);font-family:Arial,Tahoma,sans-serif;padding-bottom:95px}
+button{font:inherit;cursor:pointer}
+.splash{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#31000b,#050505 65%);transition:opacity .6s,visibility .6s}
+.splash.hide{opacity:0;visibility:hidden}
+.splash-logo{font-size:58px;font-weight:1000;text-shadow:0 0 25px var(--red)}
+.splash-logo span,.brand span{color:var(--red)}
+.splash p{color:#eee;font-size:17px;margin-top:15px}
+.loader{width:120px;height:3px;background:#333;margin-top:28px;overflow:hidden;border-radius:10px}
+.loader:after{content:"";display:block;width:45%;height:100%;background:var(--red);animation:load 1.5s infinite}
+@keyframes load{to{transform:translateX(-230%)}}
+header{display:flex;align-items:center;justify-content:space-between;padding:17px 15px;border-bottom:1px solid #302026;background:linear-gradient(90deg,#080808,#171012,#080808);position:sticky;top:0;z-index:10}
+.brand{font-size:28px;font-weight:1000;direction:ltr}
+.brand small{display:block;font-size:10px;color:#aaa;font-weight:400}
+.points{border:1px solid #a7192c;border-radius:30px;padding:9px 13px;color:white;font-weight:bold;background:#16080b}
+.avatar{width:42px;height:42px;border-radius:50%;border:2px solid var(--red);display:grid;place-items:center;box-shadow:0 0 14px #ff142e66;font-size:22px}
+main{max-width:750px;margin:auto;padding:15px}
+.hero{min-height:210px;border:1px solid #a7192c;border-radius:23px;padding:22px 17px;background:radial-gradient(circle at 10% 90%,#70001455,transparent 40%),linear-gradient(130deg,#26000a,#100d10 55%,#31000b);box-shadow:0 0 22px #ff142e22;display:flex;align-items:center;justify-content:space-between;overflow:hidden;position:relative}
+.hero h1{font-size:25px;margin:0 0 12px}
+.hero h1 span{color:var(--red)}
+.hero p{font-size:13px;color:#ccc;line-height:1.8}
+.hero-art{font-size:82px;filter:drop-shadow(0 0 18px #ff142e);animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-9px)}}
+.primary{background:linear-gradient(110deg,#ff3349,#a90019);border:1px solid #ff6474;color:white;border-radius:30px;padding:11px 23px;font-weight:bold;box-shadow:0 0 15px #ff142e55}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin:27px 3px 14px}
+.section-title h2{font-size:19px;margin:0}
+.section-title span{color:var(--red);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.card{min-height:190px;padding:13px 8px;border:1px solid #63202b;border-radius:19px;background:radial-gradient(ellipse at 50% 75%,#7e001b33,transparent 55%),linear-gradient(145deg,#202024,#090909 70%);box-shadow:inset 0 0 15px #ffffff08,0 5px 15px #000;text-align:center;position:relative;overflow:hidden;transition:.2s}
+.card:active{transform:scale(.97)}
+.card:before{content:"";position:absolute;inset:0;border-radius:19px;background:linear-gradient(135deg,#ffffff15,transparent 35%,#ff142e18);pointer-events:none}
+.icon-wrap{height:105px;display:grid;place-items:center;position:relative}
+.icon-wrap svg{width:94px;height:90px;filter:drop-shadow(0 0 9px #ff142e88)}
+.code{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);border:1px solid #ff5266;background:#16070b;color:white;border-radius:18px;padding:4px 14px;font-size:13px;font-weight:900;box-shadow:0 0 10px #ff142e77}
+.card h3{margin:9px 0 5px;font-size:16px}
+.card p{font-size:12px;color:#bbb;margin:0}
+.arrow{position:absolute;left:9px;bottom:10px;color:var(--red);font-size:23px}
+.media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.media{border:1px solid #62202a;border-radius:15px;background:#151114;padding:15px 5px;text-align:center}
+.media .emoji{font-size:32px;display:block;margin-bottom:8px}
+.media strong{font-size:13px}
+.game{margin-top:26px;border:1px solid #b01b30;border-radius:19px;padding:17px 14px;background:linear-gradient(100deg,#36000c,#100e10,#30000b);display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 0 18px #ff142e22}
+.game .ball{font-size:48px}
+.game h3{font-size:15px;margin:0 0 7px;direction:ltr}
+.game p{font-size:11px;color:#ccc;margin:0}
+.game button{padding:10px 12px;font-size:12px;white-space:nowrap}
+.bottom{position:fixed;bottom:0;left:0;right:0;height:76px;background:#101012ee;border-top:1px solid #52202a;display:flex;justify-content:space-around;align-items:center;z-index:20;backdrop-filter:blur(12px)}
+.nav-item{border:0;background:none;color:#aaa;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px}
+.nav-item b{font-size:22px}
+.nav-item.active{color:var(--red)}
+.center-nav{width:55px;height:55px;border-radius:50%;border:2px solid var(--red);background:#17070b;color:var(--red);font-size:27px;font-weight:1000;box-shadow:0 0 18px #ff142e77}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#241016;border:1px solid var(--red);border-radius:20px;padding:12px 18px;font-size:13px;display:none;z-index:90;max-width:calc(100vw - 28px);white-space:normal;text-align:center}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}.hero{min-height:250px}}
+
+/* MY AI feature panels — preserves the original visual identity */
+.feature-modal{position:fixed;inset:0;z-index:80;background:#000d;display:none;align-items:flex-end;justify-content:center;padding:12px}
+.feature-modal.show{display:flex}
+.feature-sheet{width:min(100%,720px);max-height:88vh;overflow:auto;background:linear-gradient(145deg,#1b1115,#09090b 72%);border:1px solid #a7192c;border-radius:24px 24px 18px 18px;padding:18px;box-shadow:0 0 35px #ff142e44}
+.feature-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.feature-head h2{font-size:20px;margin:0}
+.feature-close{width:38px;height:38px;border-radius:50%;border:1px solid #8d2637;background:#1b0b10;color:#fff;font-size:22px}
+.feature-sub{color:#bbb;font-size:13px;line-height:1.8;margin:0 0 14px}
+.feature-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.feature-option{min-height:112px;border:1px solid #762434;border-radius:17px;background:radial-gradient(circle at 50% 100%,#7e001b44,transparent 65%),linear-gradient(145deg,#252126,#0d0c0e);color:#fff;padding:13px 8px;text-align:center;box-shadow:inset 0 0 14px #fff08}
+.feature-option:active{transform:scale(.98)}
+.feature-option .ficon{display:block;font-size:31px;margin-bottom:7px;filter:drop-shadow(0 0 8px #ff142e99)}
+.feature-option strong{display:block;font-size:14px}
+.feature-option small{display:block;color:#bbb;font-size:11px;margin-top:5px;line-height:1.5}
+.feature-field{width:100%;border:1px solid #62202a;border-radius:13px;background:#09090b;color:#fff;padding:13px;margin:7px 0;font:inherit;outline:none}
+.feature-field:focus{border-color:#ff3349;box-shadow:0 0 10px #ff142e44}
+.feature-action{width:100%;margin-top:10px}
+.feature-result{border:1px solid #67212c;border-radius:15px;background:#100d10;padding:14px;margin-top:13px;line-height:1.9;color:#eee;font-size:14px;white-space:pre-wrap}
+.feature-result h3{margin:0 0 8px;color:#ff5367;font-size:16px}
+.feature-result ul{padding-right:20px;margin:6px 0}
+.feature-chip{display:inline-block;border:1px solid #9c293c;border-radius:20px;padding:5px 10px;margin:4px;background:#210b11;color:#ffdce1;font-size:12px}
+@media(max-width:380px){.feature-options{grid-template-columns:1fr 1fr}.feature-sheet{padding:14px}}
+
+
+.fantasy-mark{width:88px;height:88px;border:2px solid #ff3349;border-radius:25px;display:grid;place-items:center;font-size:62px;color:#ff5367;text-shadow:0 0 20px #ff142e;background:linear-gradient(145deg,#35101a,#09090b);box-shadow:0 0 22px #ff142e55}
+.offline-strip{margin-top:14px;padding:15px;border:1px solid #67212c;border-radius:17px;background:#151014;display:flex;align-items:center;justify-content:space-between;gap:12px}.offline-strip p{font-size:11px;color:#bbb;margin:6px 0 0}.offline-strip button{font-size:12px;white-space:nowrap}
+.game-list{display:grid;gap:9px;margin-top:12px}.game-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #63202b;border-radius:13px;background:#100d10}.game-row small{color:#aaa}
+
+
+.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}.account-tile{border:1px solid #702635;background:#171014;color:#fff;border-radius:13px;padding:13px;text-align:center}.calc-screen{background:#050506;border:1px solid #71303a;border-radius:14px;padding:14px;margin:8px 0 12px;direction:ltr;text-align:left;font-size:25px;min-height:60px;overflow-wrap:anywhere}.calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.calc-grid button{min-height:48px;border:1px solid #65303a;border-radius:11px;background:#211116;color:#fff;font-size:17px}.calc-grid button.eq{background:#b20b25}.club-stat{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.club-stat div{padding:12px;background:#160d11;border:1px solid #63202b;border-radius:12px;text-align:center}.club-stat b{display:block;color:#ff6b7c;font-size:20px}.ad-placeholder{border:1px dashed #874050;border-radius:12px;padding:14px;color:#aaa;text-align:center;margin-top:12px;font-size:12px}
+
+
+/* Navigation, game hub and accessibility refinements */
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
+.nav-item{min-width:54px;min-height:58px;justify-content:center}
+.nav-item.active b{filter:drop-shadow(0 0 8px #ff142e)}
+.game-hub-hero{border:1px solid #9d2639;border-radius:18px;padding:16px;background:radial-gradient(circle at 90% 10%,#7c102b66,transparent 45%),linear-gradient(130deg,#26000a,#111);margin-bottom:13px}
+.game-hub-hero h3{margin:0 0 7px;color:#ff6b7c}.game-hub-hero p{margin:0;color:#ccc;font-size:12px;line-height:1.8}
+.game-hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.game-hub-card{border:1px solid #71303c;border-radius:16px;background:linear-gradient(145deg,#24151b,#0b0a0c);padding:15px 10px;color:#fff;text-align:center;min-height:125px}
+.game-hub-card .gicon{font-size:32px;display:block;margin-bottom:8px}.game-hub-card b{display:block;font-size:13px}.game-hub-card small{display:block;color:#aaa;font-size:10px;margin-top:5px;line-height:1.5}
+.game-hub-note{font-size:11px;line-height:1.8;color:#bbb;border:1px dashed #71303c;padding:11px;border-radius:12px;margin-top:12px}
+.game-row .game-open{border:1px solid #9d2639;background:#2a0c14;color:#fff;border-radius:9px;padding:8px 10px}
+.game-row .game-remove{border:1px solid #66303a;background:#1a1013;color:#ff8996;border-radius:9px;padding:8px 10px}
+@media(max-width:380px){.nav-item{font-size:10px;min-width:48px}.game-hub-grid{gap:8px}}
+
+
+.gemma-status{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #63303a;border-radius:12px;background:#160b0e;color:#ddd;font-size:12px;margin:10px 0}
+.gemma-dot{width:9px;height:9px;border-radius:50%;background:#ffb020;box-shadow:0 0 8px currentColor;flex:none}
+.gemma-dot.online{background:#35d07f}.gemma-chat{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.gemma-log{min-height:120px;max-height:42vh;overflow:auto;padding:10px;border:1px solid #43202a;border-radius:12px;background:#09090b}
+.gemma-msg{padding:10px 12px;border-radius:12px;margin:7px 0;line-height:1.7;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.gemma-msg.user{background:#32101a;border:1px solid #8e2035;margin-right:14%}
+.gemma-msg.ai{background:#17171b;border:1px solid #3a3a42;margin-left:8%}
+.gemma-compose{display:flex;gap:8px;align-items:stretch}.gemma-compose textarea{flex:1;min-width:0;min-height:48px;resize:vertical}
+.gemma-compose button{min-width:76px}.gemma-hint{color:#aaa;font-size:11px;line-height:1.7}
+
+/* إضافات حالات المفتاح والذاكرة والملاحظات */
+.head-actions{display:flex;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;border:1px solid #4a2029;background:#150a0d;border-radius:30px;padding:6px 9px;color:#ddd;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:#ffb020;box-shadow:0 0 8px currentColor;flex:none}
+.dot.ok{background:#35d07f}
+.errbox{border:1px solid #7a1d2c;background:#1b070b;color:#ffb3bd;border-radius:12px;padding:11px;font-size:12px;line-height:1.8;margin:10px 0}
+.okbox{border:1px solid #1e5c3c;background:#08170f;color:#a8f0c8;border-radius:12px;padding:11px;font-size:12px;margin:10px 0}
+.warnbox{border:1px solid #7a5b16;background:#1a1405;color:#ffd98a;border-radius:12px;padding:11px;font-size:12px;line-height:1.85;margin:10px 0}
+.steps{margin:6px 0;padding-inline-start:18px;line-height:2;font-size:12.5px;color:#ddd}
+.steps a{color:#ff8b98}
+.memrow{border:1px solid #43202a;border-radius:12px;padding:10px;margin:8px 0;background:#0d0c0f}
+.memrow p{margin:0 0 8px;font-size:12.5px;white-space:pre-wrap;color:#eaeaea;overflow-wrap:anywhere}
+.mini{font-size:11px;border-radius:20px;padding:6px 11px;border:1px solid #63202b;background:#170b0f;color:#f0f0f2;font-family:inherit}
+.mini.red{border-color:#8e2035;color:#ff97a3;background:#2a0c14}
+.gemma-msg.err{background:#1b070b;border-color:#7a1d2c;color:#ffb3bd}
+.gemma-msg .mbtn{display:block;margin-top:7px;font-size:10.5px;color:#ff9aa6;background:none;border:1px dashed #7a2333;border-radius:20px;padding:3px 8px;font-family:inherit}
+.gemma-msg .mbtn:active{background:#2a0c14}
+.typing{opacity:.8;font-style:italic}
+.hintline{color:#a4a4ae;font-size:11.5px;line-height:1.8;margin-top:8px}
+
+/* وضع المحادثة: الشيت ياخد ارتفاع أكبر واللوج يتمدد */
+#featureModal.chat-mode .feature-sheet{height:88vh;display:flex;flex-direction:column;overflow:hidden}
+#featureModal.chat-mode #featureBody{flex:1;min-height:0;display:flex;flex-direction:column}
+#featureModal.chat-mode .gemma-chat{flex:1;min-height:0;display:flex;flex-direction:column}
+#featureModal.chat-mode .gemma-log{flex:1;max-height:none}
+
+.badge{display:inline-block;font-size:9.5px;border:1px solid #1e5c3c;background:#08170f;color:#a8f0c8;border-radius:20px;padding:1px 6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="splash" id="splash"><div class="splash-logo">MY <span>AI</span></div><p>اللهم صلِّ وسلم وبارك على سيدنا محمد ﷺ</p><div class="loader"></div></div>
+<header>
+  <div class="brand">MY <span>AI</span><small>Your AI. Your World.</small></div>
+  <div class="head-actions">
+    <button class="chip" type="button" onclick="openStatus()" id="keyChip" aria-label="حالة المساعد"><span class="dot"></span><span id="keyChipText">مفتاح؟</span></button>
+    <div class="points" onclick="openPoints()">💎 <span id="pointsVal">0</span></div>
+    <div class="avatar" onclick="openAccount()" role="button" tabindex="0" aria-label="حسابي">M</div>
+  </div>
+</header>
+<main>
+<section class="hero" id="homeSection"><div><h1>مرحباً بك في عالم<br><span>MY AI</span></h1><p>كل ما تحتاجه من أدوات الذكاء الاصطناعي في مكان واحد.</p><button class="primary" onclick="openChat('daily')">ابدأ الآن　❯</button></div><div class="hero-art">🤖</div></section>
+<div class="section-title"><h2>رفقاؤك الأذكياء</h2><span>MY AI ASSISTANTS</span></div>
+<section class="grid">
+<div class="card" onclick="openCompanion('Daily AI')"><div class="icon-wrap"><svg viewBox="0 0 100 100"><defs><linearGradient id="metal"><stop stop-color="#fff"/><stop offset=".5" stop-color="#777"/><stop offset="1" stop-color="#eee"/></linearGradient></defs><ellipse cx="50" cy="84" rx="39" ry="8" fill="#ff142e" opacity=".5"/><rect x="22" y="15" width="56" height="57" rx="19" fill="url(#metal)" stroke="#ff344b" stroke-width="2"/><rect x="28" y="24" width="44" height="34" rx="13" fill="#09090c"/><path d="M37 40 Q43 31 49 40 M54 40 Q60 31 66 40" fill="none" stroke="#ff263f" stroke-width="4" stroke-linecap="round"/><path d="M50 15V8 M45 8H55" stroke="#ff263f" stroke-width="3"/><circle cx="18" cy="36" r="8" fill="#555" stroke="#ff263f" stroke-width="3"/><circle cx="82" cy="36" r="8" fill="#555" stroke="#ff263f" stroke-width="3"/></svg><span class="code">DA</span></div><h3>Daily AI</h3><p>المساعد الشخصي</p><span class="arrow">❯</span></div>
+<div class="card" onclick="openCompanion('Sport AI')"><div class="icon-wrap"><svg viewBox="0 0 100 100"><circle cx="50" cy="44" r="34" fill="#eee" stroke="#ff263f" stroke-width="3"/><path d="M50 24L62 34 57 49 43 49 38 34Z" fill="#151515"/><path d="M18 37L38 34M62 34L82 37M43 49L32 68M57 49L68 68M32 68L50 78 68 68" fill="none" stroke="#171717" stroke-width="4"/><ellipse cx="50" cy="86" rx="37" ry="5" fill="#ff142e" opacity=".7"/></svg><span class="code">SP</span></div><h3>Sport AI</h3><p>المساعد الرياضي</p><span class="arrow">❯</span></div>
+<div class="card" onclick="openCompanion('Study AI')"><div class="icon-wrap"><svg viewBox="0 0 100 100"><path d="M13 30L50 12 88 30 50 49Z" fill="#171717" stroke="#ff263f" stroke-width="3"/><path d="M27 39V59Q50 76 73 59V39L50 53Z" fill="#333" stroke="#aaa" stroke-width="2"/><path d="M82 34V61" stroke="#ff263f" stroke-width="3"/><circle cx="82" cy="65" r="4" fill="#ff263f"/><rect x="31" y="67" width="38" height="8" rx="3" fill="#aaa"/></svg><span class="code">ST</span></div><h3>Study AI</h3><p>المساعد الدراسي</p><span class="arrow">❯</span></div>
+<div class="card" onclick="openCompanion('Business AI')"><div class="icon-wrap"><svg viewBox="0 0 100 100"><rect x="19" y="34" width="62" height="44" rx="8" fill="#171719" stroke="#bbb" stroke-width="2"/><path d="M37 34V25H63V34" fill="none" stroke="#ff263f" stroke-width="4"/><path d="M28 66L43 52 53 59 72 40" fill="none" stroke="#ff263f" stroke-width="4" stroke-linecap="round"/><path d="M64 40H72V48" fill="none" stroke="#ff263f" stroke-width="3"/><path d="M45 78V84H55V78" fill="#888"/></svg><span class="code">BS</span></div><h3>Business AI</h3><p>مساعد الأعمال</p><span class="arrow">❯</span></div>
+<div class="card" onclick="openCompanion('Language AI')"><div class="icon-wrap"><svg viewBox="0 0 100 100"><path d="M12 19Q12 12 22 12H63Q72 12 72 22V48Q72 56 63 56H39L25 68V56H22Q12 56 12 47Z" fill="#eee" stroke="#ff263f" stroke-width="2"/><path d="M39 42Q39 34 49 34H78Q88 34 88 44V68Q88 76 78 76H70L70 88 56 76H49Q39 76 39 68Z" fill="#171719" stroke="#ff263f" stroke-width="2"/><text x="42" y="43" font-size="23" fill="#111" font-weight="bold">A</text><text x="55" y="65" font-size="21" fill="#fff">文</text></svg><span class="code">LG</span></div><h3>Language AI</h3><p>مساعد اللغات</p><span class="arrow">❯</span></div>
+<div class="card" onclick="openCompanion('Creative AI')"><div class="icon-wrap"><svg viewBox="0 0 100 100"><path d="M18 53Q18 17 51 17Q85 17 84 52Q83 65 69 65H58Q49 65 49 75H37Q18 72 18 53Z" fill="#ddd" stroke="#ff263f" stroke-width="3"/><circle cx="37" cy="42" r="6" fill="#ff263f"/><circle cx="53" cy="32" r="6" fill="#1676ff"/><circle cx="68" cy="44" r="6" fill="#ffb400"/><path d="M55 85L85 27L92 33L63 90Z" fill="#ddd" stroke="#ff263f" stroke-width="2"/></svg><span class="code">CR</span></div><h3>Creative AI</h3><p>المساعد الإبداعي</p><span class="arrow">❯</span></div>
+<div class="card" onclick="openCompanion('رفيق الخيال')"><div class="icon-wrap"><div class="fantasy-mark">✦</div><span class="code">FX</span></div><h3>رفيق الخيال</h3><p>القصص والأفكار والعوالم</p><span class="arrow">❯</span></div>
+</section>
+<div class="section-title" id="studioSection"><h2>استوديو الذكاء الاصطناعي</h2><span>AI STUDIO</span></div>
+<section class="media-grid">
+<button class="media" onclick="openImagePrompt()"><span class="emoji">🖼️</span><strong>وصف صور</strong></button>
+<button class="media" onclick="openVideoScript()"><span class="emoji">🎬</span><strong>سكربت فيديو</strong></button>
+<button class="media" onclick="openVoice()"><span class="emoji">🎙️</span><strong>قراءة بصوت</strong></button>
+<button class="media" onclick="openCalculator()"><span class="emoji">🧮</span><strong>حاسبة علمية</strong></button>
+</section>
+
+<section class="offline-strip"><div><b>وضع الأدوات بدون إنترنت</b><p>الأذكار والملاحظات والحاسبة والذاكرة</p></div><button class="primary" onclick="openOffline()">التفاصيل</button></section>
+<div class="section-title"><h2>خدمات MY AI</h2><span>MY AI HUB</span></div>
+<section class="account-grid">
+<button class="account-tile" onclick="openAccount()">👤 حسابي وإعداداتي</button>
+<button class="account-tile" onclick="openFounder()">✉️ التواصل مع المؤسس</button>
+<button class="account-tile" onclick="openPoints()">🔑 النقاط</button>
+<button class="account-tile" onclick="openAds()">📢 الإعلانات</button>
+</section>
+</main>
+<nav class="bottom" aria-label="التنقل الرئيسي">
+<button class="nav-item active" data-nav="home" onclick="navigateTo('home')"><b>⌂</b>الرئيسية</button>
+<button class="nav-item" data-nav="studio" onclick="navigateTo('studio')"><b>✧</b>الاستوديو</button>
+<button class="center-nav" aria-label="العودة للرئيسية" onclick="navigateTo('home')">M</button>
+<button class="nav-item" data-nav="chat" onclick="navigateTo('chat')"><b>✦</b>المحادثة</button>
+<button class="nav-item" data-nav="account" onclick="navigateTo('account')"><b>♙</b>حسابي</button>
+</nav>
+<div class="feature-modal" id="featureModal" role="dialog" aria-modal="true" aria-labelledby="featureTitle" onclick="if(event.target===this)closeFeature()">
+ <section class="feature-sheet">
+  <div class="feature-head"><h2 id="featureTitle">MY AI</h2><button class="feature-close" type="button" onclick="closeFeature()" aria-label="إغلاق">×</button></div>
+  <p class="feature-sub" id="featureSubtitle"></p>
+  <div id="featureBody"></div>
+ </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+/* ============ التخزين المحلي ============ */
+var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1';
+function load(k,def){try{var v=localStorage.getItem(k);return v===null?def:JSON.parse(v)}catch(e){return def}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function drop(k){try{localStorage.removeItem(k)}catch(e){}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function escapeHTML(s){return esc(s)}
+function el(id){return document.getElementById(id)}
+
+var state={key:load(K_KEY,''),keys:load(K_KEYS,[]),keyIndex:Number(load(K_KEYIDX,0))||0,memory:load(K_MEM,[]),notes:load(K_NOTES,[]),points:Number(load(K_POINTS,0))||0,search:load(K_SEARCH,false)===true,keyState:'unknown',lastTest:null};
+if(typeof state.key!=='string')state.key='';
+if(!Array.isArray(state.memory))state.memory=[];
+if(!Array.isArray(state.notes))state.notes=[];
+state.memory=state.memory.map(function(m){return typeof m==='string'?{id:uid(),text:m}:m});
+state.notes=state.notes.map(function(n){return typeof n==='string'?{id:uid(),text:n,date:''}:n});
+/* قائمة المفاتيح: لو فيه مفتاح قديم واحد بنرحّله للقائمة */
+if(!Array.isArray(state.keys))state.keys=[];
+state.keys=state.keys.filter(function(k){return typeof k==='string'&&k.trim()}).map(function(k){return k.trim()});
+if(!state.keys.length&&state.key){state.keys=[String(state.key).trim()];state.keyIndex=0;save(K_KEYS,state.keys);save(K_KEYIDX,0)}
+if(state.keyIndex<0||state.keyIndex>=state.keys.length)state.keyIndex=0;
+state.key=state.keys[state.keyIndex]||'';
+function activeKey(){return state.keys[state.keyIndex]||''}
+function maskKey(k){k=String(k||'');return k.length<=10?k.slice(0,3)+'…':k.slice(0,6)+'…'+k.slice(-4)}
+function syncKeys(){state.key=activeKey();save(K_KEYS,state.keys);save(K_KEYIDX,state.keyIndex);save(K_KEY,state.key)}
+function addKeyValue(v){
+ v=String(v||'').trim();if(!v)return 'empty';
+ var i=state.keys.indexOf(v);
+ if(i>-1){state.keyIndex=i;syncKeys();return 'exists'}
+ state.keys.push(v);if(state.keys.length===1)state.keyIndex=0;
+ syncKeys();return 'added';
+}
+function removeKeyAt(i){
+ if(i<0||i>=state.keys.length)return;
+ state.keys.splice(i,1);
+ if(state.keyIndex>=state.keys.length)state.keyIndex=Math.max(0,state.keys.length-1);
+ syncKeys();
+}
+function nextKeyIndex(){
+ if(state.keys.length<2)return -1;
+ return (state.keyIndex+1)%state.keys.length;
+}
+
+/* ============ جيميني API ============ */
+var API_URL='https://generativelanguage.googleapis.com/v1beta/interactions';
+var MODEL='gemini-4-hydrogen';
+var BASE_PROMPT='أنت مساعد داخل تطبيق MY AI على موبايل المستخدم. اتكلم بالعربي المصري البسيط، وردودك قصيرة ومفيدة ومنظمة. لو السؤال محتاج تفصيل اسأل سؤال واحد بس. متقولش إنك شفت حاجة على النت أو متأكد من معلومة متغيرة (أسعار، مواعيد، أخبار) من غير ما توضح إنها ممكن تكون قديمة. متخترعش مصادر أو أرقام. لو الطلب طبّي أو قانوني أو مالي خطير، انصحه يراجع متخصص.';
+var PERSONAS={
+ 'Daily AI':{id:'daily',name:'Daily AI',tag:'المساعد الشخصي',prompt:'أنت المساعد اليومي: تنظيم اليوم، أفكار سريعة، أسئلة عامة، ومساعدة في أي حاجة بسيطة.'},
+ 'Study AI':{id:'study',name:'Study AI',tag:'المساعد الدراسي',prompt:'أنت مساعد دراسي: اشرح خطوة بخطوة، بسّط المفاهيم، واعمل أمثلة قصيرة. لو المستخدم طلب حل سؤال، علّمه الطريقة مش بس الناتج.'},
+ 'Sport AI':{id:'sport',name:'Sport AI',tag:'المساعد الرياضي',prompt:'أنت مساعد رياضي: خطط تدريب عامة، شرح قواعد، تحليل مباريات. وضّح إنك مش بديل عن مدرب أو دكتور.'},
+ 'Business AI':{id:'business',name:'Business AI',tag:'مساعد الأعمال',prompt:'أنت مساعد أعمال: أفكار مشاريع صغيرة، تسعير، تسويق، وكتابة رسائل شغل. خليك واقعي في الأرقام ومتوعدش بنتايج مضمونة.'},
+ 'Language AI':{id:'language',name:'Language AI',tag:'مساعد اللغات',prompt:'أنت مساعد لغات: ترجم بين العربي والإنجليزي وغيرهم، صحح الجمل، واشرح الفرق في المعنى باختصار.'},
+ 'Creative AI':{id:'creative',name:'Creative AI',tag:'المساعد الإبداعي',prompt:'أنت مساعد إبداعي: كتابة نصوص، أفكار محتوى، وتحسين صياغة. اسأل عن النبرة والجمهور لو مش واضح.'},
+ 'رفيق الخيال':{id:'fantasy',name:'رفيق الخيال',tag:'القصص والأفكار والعوالم',prompt:'أنت رفيق خيال: اكتب قصص قصيرة، ابني شخصيات وعوالم، وولّد أفكار غريبة وممتعة. خلي كل حاجة مناسبة لكل الأعمار.'}
+};
+function personaByName(name){return PERSONAS[name]||PERSONAS['Daily AI']}
+function personaById(id){for(var k in PERSONAS){if(PERSONAS[k].id===id)return PERSONAS[k]}return PERSONAS['Daily AI']}
+function systemPrompt(p){
+  var s=BASE_PROMPT+'\n'+p.prompt;
+  if(state.memory.length){
+    s+='\n\nمعلومات عن المستخدم طلب منك تفتكرها في كل محادثة (استخدمها لما تكون مفيدة في الرد، ومتقولش إنك بتقرأها من ملف):\n'+state.memory.map(function(m){return '- '+m.text}).join('\n');
+  }
+  return s;
+}
+function unwrapError(data){
+  if(!data)return null;
+  if(Array.isArray(data))data=data[0];
+  return data&&data.error?data.error:null;
+}
+function extractText(data){
+  if(!data||!Array.isArray(data.steps))return '';
+  var out='';
+  data.steps.forEach(function(s){
+    if(s&&s.type==='model_output'&&Array.isArray(s.content)){
+      s.content.forEach(function(c){if(c&&c.type==='text'&&c.text)out+=c.text});
+    }
+  });
+  return out.trim();
+}
+function extractSources(data){
+  var out=[],seen={};
+  if(!data||!Array.isArray(data.steps))return out;
+  data.steps.forEach(function(s){
+    if(!s||s.type!=='model_output'||!Array.isArray(s.content))return;
+    s.content.forEach(function(c){
+      if(!c||!Array.isArray(c.annotations))return;
+      c.annotations.forEach(function(a){
+        if(a&&a.type==='url_citation'&&a.url&&!seen[a.url]){seen[a.url]=1;out.push({title:a.title||a.url,url:a.url})}
+      });
+    });
+  });
+  return out.slice(0,6);
+}
+async function callGemini(system,history,text,useSearch){
+  var body={model:MODEL,store:false,system_instruction:system,input:history.concat([{type:'user_input',content:text}])};
+  if(useSearch)body.tools=[{type:'google_search'}];
+  var res;
+  try{
+    res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':state.key},body:JSON.stringify(body)});
+  }catch(netErr){
+    throw {kind:'network',raw:String((netErr&&netErr.message)||netErr)};
+  }
+  var data=null;
+  try{data=await res.json()}catch(e){}
+  var apiErr=unwrapError(data);
+  if(!res.ok||apiErr)throw {kind:'http',status:res.status,data:data};
+  var out=extractText(data);
+  if(!out)throw {kind:'empty',raw:JSON.stringify(data||{}).slice(0,400)};
+  return {text:out,steps:Array.isArray(data.steps)?data.steps:[],sources:extractSources(data)};
+}
+function reasonOf(err){
+  if(!err||!Array.isArray(err.details))return '';
+  for(var i=0;i<err.details.length;i++){if(err.details[i]&&err.details[i].reason)return String(err.details[i].reason)}
+  return '';
+}
+function classify(e){
+  if(e&&e.kind==='network')return {code:'network',title:'مفيش اتصال بالإنترنت',hint:'اتأكد إن النت شغال على الموبايل وجرّب تاني.',raw:e.raw};
+  if(e&&e.kind==='empty')return {code:'empty',title:'مفيش رد من النموذج',hint:'جرب تسأل بصيغة تانية أو أبسط.',raw:e.raw};
+  var st=(e&&e.status)||0, err=unwrapError(e&&e.data), reason=reasonOf(err), msg=(err&&err.message)||'';
+  var raw=(msg?msg+' ':'')+(reason||'')+(st?' [HTTP '+st+']':'');
+  if(reason==='API_KEY_INVALID'||st===401||st===403||reason==='PERMISSION_DENIED'||reason==='UNAUTHENTICATED')
+    return {code:'bad_key',title:'المفتاح مش مقبول',hint:'جوجل رفضت المفتاح. اتأكد إنك نسخته كامل من صفحة AI Studio، أو اعمل مفتاح جديد.',raw:raw};
+  if(st===429||reason==='RESOURCE_EXHAUSTED')
+    return {code:'quota',title:'خلصت الحصة المجانية',hint:'وصلت لحد الاستخدام المسموح حاليًا. استنى دقيقة وجرّب تاني، أو استخدم مفتاح تاني.',raw:raw};
+  if(st===404||reason==='NOT_FOUND')
+    return {code:'model',title:'النموذج مش متاح',hint:'جوجل غيّرت اسم النموذج أو مش متاح لحسابك. محتاج تحديث الملف.',raw:raw};
+  if(st===400&&(reason==='SAFETY'||reason==='PROHIBITED_CONTENT'||reason==='BLOCKED'))
+    return {code:'blocked',title:'الطلب اترفض',hint:'جرب صياغة تانية أو موضوع تاني.',raw:raw};
+  if(st>=500)return {code:'server',title:'مشكلة عند جوجل',hint:'السيرفر مش مستجيب دلوقتي. جرّب بعد شوية.',raw:raw};
+  return {code:'unknown',title:'حصل خطأ',hint:'جرّب تاني، ولو استمر افتح الإعدادات واختبر المفتاح.',raw:raw||String(e&&e.kind||'')};
+}
+
+/* ============ حالة المفتاح ============ */
+function setKeyState(s){
+  state.keyState=s;
+  var chip=el('keyChip'), txt=el('keyChipText'), dot=chip?chip.querySelector('.dot'):null;
+  if(!chip)return;
+  var n=state.keys.length;
+  var label='مفتاح؟';
+  if(state.key){
+    label=s==='ok'?('متوصل ✓'+(n>1?' · '+n+' مفاتيح':'')):(s==='bad'?'مفتاح مرفوض':(n>1?n+' مفاتيح':'جاهز'));
+  }
+  txt.textContent=label;
+  chip.classList.toggle('ok',s==='ok');
+  if(dot){dot.className='dot'+(s==='ok'?' ok':'');dot.style.background=s==='bad'?'#ff5063':''}
+}
+async function testKey(key){
+  var res;
+  try{
+    res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:MODEL,store:false,input:'قل: تمام'})});
+  }catch(netErr){
+    return {ok:false,code:'network',title:'مفيش اتصال بالإنترنت',hint:'اتأكد من النت وجرّب تاني.',raw:String((netErr&&netErr.message)||netErr)};
+  }
+  var data=null;try{data=await res.json()}catch(e){}
+  var apiErr=unwrapError(data);
+  if(!res.ok||apiErr){var c=classify({kind:'http',status:res.status,data:data});return {ok:false,code:c.code,title:c.title,hint:c.hint,raw:c.raw}}
+  var t=extractText(data);
+  if(!t)return {ok:false,code:'empty',title:'مفيش رد',hint:'المفتاح اتقبل بس مفيش رد. جرّب تاني.',raw:''};
+  return {ok:true,text:t};
+}
+</script>
+<script>
+/* ============ المحادثة ============ */
+var chat={persona:'daily',sessions:{},busy:false};
+function session(id){if(!chat.sessions[id])chat.sessions[id]={msgs:[],steps:[]};return chat.sessions[id]}
+function chatMarkup(){
+ return '<div class="gemma-status" id="chatStatus"><span class="gemma-dot"></span><span id="chatStatusText">جارٍ التحقق…</span>'+
+ '<button class="mini" type="button" onclick="openSettings()" id="chatStatusBtn" style="margin-inline-start:auto;display:none">المفتاح</button></div>'+
+ '<div class="gemma-chat"><div class="gemma-log" id="chatLog" aria-live="polite"></div>'+
+ '<div class="gemma-compose"><textarea class="feature-field" id="chatInput" rows="2" placeholder="اكتب رسالتك هنا…"></textarea>'+
+ '<button class="primary" type="button" onclick="sendChat()">إرسال</button></div>'+
+ '<div class="gemma-hint">الردود بتيجي من Gemini بمفتاحك المحفوظ على جهازك. مفيش رد وهمي: لو المفتاح غلط أو النت واقف أو الحصة خلصت، هيظهرلك سبب المشكلة.</div></div>';
+}
+function renderChatStatus(){
+ var t=el('chatStatusText'), b=el('chatStatusBtn'), st=el('chatStatus');
+ if(!t)return;
+ var dot=st?st.querySelector('.gemma-dot'):null;
+ var msg,show=false,on=false;
+ if(!state.key){msg='محتاج مفتاح Gemini الأول — المحادثة مش هتشتغل من غيره';show=true}
+ else if(state.keyState==='ok'){msg='المفتاح متوصل — جاهز للرد';on=true}
+ else if(state.keyState==='bad'){msg='المفتاح مرفوض من جوجل — افتح الإعدادات وغيّره';show=true}
+ else if(state.keyState==='quota'){msg='خلصت الحصة المجانية دلوقتي — استنى شوية';show=true}
+ else{msg='المفتاح محفوظ على الجهاز — هيتم اختباره أول رسالة'}
+ t.textContent=msg;
+ if(b)b.style.display=show?'inline-block':'none';
+ if(dot)dot.className='gemma-dot'+(on?' online':'');
+}
+function renderLog(){
+ var log=el('chatLog');if(!log)return;
+ var s=session(chat.persona), p=personaById(chat.persona);
+ if(!s.msgs.length){
+  log.innerHTML='<div class="gemma-msg ai">أهلًا! أنا '+esc(p.name)+'. اسألني أي حاجة. ولو في معلومة عنك عايزني أفتكرها في كل محادثة، اضغط «📌 افتكر ده» تحت أي رسالة منك.</div>';
+  return;
+ }
+ log.innerHTML=s.msgs.map(function(m,i){return msgHTML(m,i)}).join('');
+ log.scrollTop=log.scrollHeight;
+}
+function msgHTML(m,i){
+ if(m.role==='err')return '<div class="gemma-msg err">⚠️ <b>'+esc(m.title)+'</b><br>'+esc(m.hint)+(m.raw?'<br><small style="opacity:.65;direction:ltr;display:block;margin-top:4px">'+esc(String(m.raw).slice(0,160))+'</small>':'')+'</div>';
+ var extra='';
+ if(m.role==='ai'){
+  if(m.note)extra+='<div class="hintline">'+esc(m.note)+'</div>';
+  if(m.sources&&m.sources.length){
+   extra+='<div class="hintline"><b>المصادر:</b>'+m.sources.map(function(s){return '<br><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>'}).join('')+'</div>';
+  }
+  extra+='<button class="mbtn" type="button" onclick="googleIt('+i+')">🔎 ابحث في جوجل</button>';
+ }
+ var btn=m.role==='user'?'<button class="mbtn" type="button" onclick="rememberAt('+i+')">📌 افتكر ده</button>':'';
+ return '<div class="gemma-msg '+m.role+'">'+esc(m.text)+btn+extra+'</div>';
+}
+function googleIt(i){
+ var s=session(chat.persona),q='';
+ for(var k=i;k>=0;k--){if(s.msgs[k]&&s.msgs[k].role==='user'){q=s.msgs[k].text;break}}
+ if(!q)return;
+ window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');
+}
+function openChat(id,preset){
+ var p=personaById(id);
+ chat.persona=p.id;
+ openFeature(p.name+' · MY AI',p.tag+' — محادثة بالذكاء الاصطناعي',chatMarkup());
+ el('featureModal').classList.add('chat-mode');
+ renderChatStatus();renderLog();
+ if(typeof preset==='string'&&preset.trim()){
+  if(state.key){sendChat(preset)}
+  else{
+   var box=el('chatInput');
+   if(box){box.value=preset;box.focus()}
+   renderChatStatus();
+   notify('محتاج مفتاح Gemini الأول — النص محفوظ في الخانة');
+  }
+ }
+}
+async function sendChat(preset){
+ var ta=el('chatInput');
+ var text=(typeof preset==='string'?preset:(ta?ta.value:'')).trim();
+ if(!text){notify('اكتب رسالتك الأول');return}
+ if(!activeKey()){renderChatStatus();notify('محتاج مفتاح Gemini الأول — اضغط «المفتاح» فوق');return}
+ if(chat.busy)return;
+ if(ta)ta.value='';
+ var p=personaById(chat.persona), s=session(p.id);
+ s.msgs.push({role:'user',text:text});
+ chat.busy=true;renderLog();
+ var log=el('chatLog');
+ var typing=document.createElement('div');typing.className='gemma-msg ai typing';typing.textContent='بيكتب…';
+ if(log){log.appendChild(typing);log.scrollTop=1e6}
+ var switches=0, switchNote=null, finished=false;
+ while(!finished){
+  try{
+   var r=null,note=null;
+   if(state.search){
+    try{
+     r=await callGemini(systemPrompt(p),s.steps,text,true);
+     if(!r.sources||!r.sources.length)note='البحث في جوجل اتفعّل، بس مفيش مصادر ظاهرة في الرد ده.';
+    }catch(e1){
+     var c1=classify(e1);
+     if(c1.code==='bad_key'||c1.code==='network'||c1.code==='quota')throw e1;
+     r=await callGemini(systemPrompt(p),s.steps,text,false);
+     note='البحث في جوجل مش متاح على المفتاح ده (الخطة المجانية مش بتدعمه)، فالرد ده من معرفة النموذج وممكن يكون قديم.';
+    }
+   }else{
+    r=await callGemini(systemPrompt(p),s.steps,text,false);
+   }
+   s.steps=s.steps.concat([{type:'user_input',content:text}],r.steps);
+   var fullNote=[switchNote,note].filter(Boolean).join(' ');
+   s.msgs.push({role:'ai',text:r.text,note:fullNote||null,sources:r.sources||[]});
+   setKeyState('ok');addPoints(2);
+   finished=true;
+  }catch(err){
+   var c=classify(err);
+   if(c.code==='quota'&&state.keys.length>1&&switches<state.keys.length-1){
+    var ni=nextKeyIndex();
+    if(ni>-1){
+     switches++;state.keyIndex=ni;syncKeys();
+     switchNote='المفتاح اللي كان شغال خلصت حصته، فالتطبيق نقل الطلب تلقائيًا للمفتاح رقم '+(state.keyIndex+1)+' من '+state.keys.length+'.';
+     setKeyState('unknown');renderChatStatus();
+     notify('المفتاح خلصت حصته — بنجرب المفتاح التالي');
+     continue;
+    }
+   }
+   var hint=c.hint;
+   if(c.code==='quota'&&state.keys.length>1)hint='كل المفاتيح المحفوظة خلصت حصتها دلوقتي. استنى شوية أو ضيف مفتاح تاني من الإعدادات.';
+   s.msgs.push({role:'err',title:c.title,hint:hint,raw:c.raw});
+   if(c.code==='bad_key')setKeyState('bad');
+   else if(c.code==='quota')setKeyState('quota');
+   finished=true;
+  }
+ }
+ chat.busy=false;
+ renderLog();renderChatStatus();
+}
+function rememberAt(i){
+ var s=session(chat.persona), m=s.msgs[i];
+ if(!m||m.role==='err')return;
+ openMemoryAdd(m.text);
+}
+
+/* ============ قوائم الأقسام (زي الأصل) ============ */
+function option(icon,title,desc,fn){return '<button class="feature-option" type="button" onclick="'+fn+'"><span class="ficon">'+icon+'</span><strong>'+title+'</strong><small>'+desc+'</small></button>'}
+function openCompanion(name){
+ if(name==='Study AI')return showStudyMenu();
+ if(name==='Sport AI')return showSportMenu();
+ if(name==='Daily AI')return showDailyMenu();
+ if(name==='رفيق الخيال')return showFantasyMenu();
+ openChat(personaByName(name).id);
+}
+function showFantasyMenu(){
+ openFeature('رفيق الخيال · Fantasy AI','مساحة للقصص والأفكار والشخصيات وبناء العوالم.',`<div class="feature-options">
+ ${option('📖','اكتب قصة','ابدأ بفكرة أو شخصية',"fantasyPrompt('قصة')")}
+ ${option('💡','ولّد أفكارًا','أفكار لمشروعات ومحتوى وألعاب',"fantasyPrompt('أفكار')")}
+ ${option('🪐','ابنِ عالمًا خياليًا','أماكن وشخصيات وقوانين للعالم',"fantasyPrompt('عالم خيالي')")}
+ ${option('✦','اسأل المساعد','محادثة مباشرة بالذكاء الاصطناعي',"openChat('fantasy')")}
+ </div><div id="fantasyArea"></div>`);
+}
+function fantasyPrompt(kind){document.getElementById('fantasyArea').innerHTML='<div class="feature-result"><h3>'+esc(kind)+'</h3><textarea class="feature-field" id="fantasyText" rows="4" placeholder="اكتب فكرتك أو وصفك هنا..."></textarea><button class="primary feature-action" onclick="sendFantasy(\''+kind+'\')">ابدأ</button><div id="fantasyFeedback"></div></div>'}
+function sendFantasy(kind){
+ var box=document.getElementById('fantasyText');if(!box)return;
+ var v=box.value.trim();
+ if(!v){notify('اكتب فكرة بسيطة أولاً');return}
+ openChat('fantasy','نفّذ طلب '+kind+': '+v);
+}
+function showStudyMenu(){
+ openFeature('Study AI · المساعد الدراسي','اختار الطريقة اللي تحب تذاكر بيها.',`<div class="feature-options">
+ ${option('📘','شرح','شرح مبسط خطوة بخطوة',"studyAction('اشرح لي')")}
+ ${option('✍️','حل','ساعدني في حل سؤال',"studyAction('ساعدني أحل')")}
+ ${option('📝','اختبارات','اختبر مستواي وصحح إجاباتي',"studyAction('اختبرني')")}
+ ${option('✦','اسأل المساعد','محادثة مباشرة بالذكاء الاصطناعي',"openChat('study')")}
+ </div><div id="studyArea"></div>`);
+}
+function studyAction(type){
+ var area=document.getElementById('studyArea');
+ area.innerHTML='<div class="feature-result"><h3>'+esc(type)+'</h3>'+
+ '<label for="studySubject">المادة أو الموضوع</label><input class="feature-field" id="studySubject" placeholder="مثال: قانون أوم أو الاتزان الكيميائي">'+
+ '<label for="studyQuestion">اكتب سؤالك أو الجزء اللي عايز تفهمه</label><textarea class="feature-field" id="studyQuestion" rows="3" placeholder="اكتب السؤال هنا..."></textarea>'+
+ '<button class="primary feature-action" onclick="studySubmit(\''+type+'\')">متابعة</button><div id="studyFeedback"></div></div>';
+}
+function studySubmit(type){
+ var subject=(document.getElementById('studySubject')||{}).value||'';
+ var q=(document.getElementById('studyQuestion')||{}).value||'';
+ subject=subject.trim();q=q.trim();
+ if(!subject&&!q){notify('اكتب المادة أو السؤال أولاً');return}
+ openChat('study',type+' في مادة '+(subject||'الموضوع')+': '+q);
+}
+function showSportMenu(){
+ openFeature('Sport AI · المساعد الرياضي','اختار التجربة الرياضية اللي تناسبك.',`<div class="feature-options">
+ ${option('⚖️','مقارنة لاعبين','قارن بين لاعبين',"sportCompare()")}
+ ${option('🧠','أسئلة الرياضة','اختبر معلوماتك الرياضية',"sportQuiz()")}
+ ${option('🏋️','التدريب','خطة تدريب حسب مركزك',"sportTraining()")}
+ ${option('✦','اسأل المساعد','محادثة مباشرة بالذكاء الاصطناعي',"openChat('sport')")}
+ </div><div id="sportArea"></div>`);
+}
+function sportCompare(){
+ document.getElementById('sportArea').innerHTML='<div class="feature-result"><h3>مقارنة لاعبين</h3><input class="feature-field" id="playerA" placeholder="اسم اللاعب الأول"><input class="feature-field" id="playerB" placeholder="اسم اللاعب الثاني"><button class="primary feature-action" onclick="comparePlayers()">ابدأ المقارنة</button><div id="compareResult"></div></div>';
+}
+function comparePlayers(){
+ var a=(document.getElementById('playerA')||{}).value||'', b=(document.getElementById('playerB')||{}).value||'';
+ a=a.trim();b=b.trim();
+ if(!a||!b){notify('اكتب اسم اللاعبين');return}
+ openChat('sport','قارن بين '+a+' و'+b+' في كرة القدم. اذكر الفروق الأساسية باختصار، ولو في معلومة مش متأكد منها (أرقام أو إحصائيات حديثة) قول إنها تحتاج تأكيد.');
+}
+</script>
+<script>
+/* ============ الإعدادات ============ */
+function keyStatusBox(){
+ if(!state.key)return '<div class="errbox">مفيش مفتاح محفوظ. المحادثة مش هتشتغل قبل ما تضيف مفتاح Gemini.</div>';
+ if(state.keyState==='ok')return '<div class="okbox">المفتاح متوصل وجرّبناه بنجاح ✓</div>';
+ if(state.keyState==='bad')return '<div class="errbox">المفتاح المحفوظ مرفوض من جوجل. اتأكد إنك نسخته كامل أو اعمل مفتاح جديد.</div>';
+ return '<div class="note">المفتاح محفوظ على جهازك. اضغط «اختبار الاتصال» عشان نتأكد إنه شغال.</div>';
+}
+function keyRows(){
+ if(!state.keys.length)return '<div class="note">مفيش مفاتيح محفوظة. ضيف مفتاح من الخانة اللي فوق.</div>';
+ return state.keys.map(function(k,i){
+  var act=i===state.keyIndex;
+  return '<div class="memrow"><p dir="ltr" style="text-align:left;font-family:monospace;font-size:12px">'+esc(maskKey(k))+(act?' <span class="badge">نشط</span>':'')+'</p>'+
+   '<button class="mini" type="button" onclick="activateKey('+i+')"'+(act?' style="opacity:.45"':'')+'>تفعيل</button> '+
+   '<button class="mini" type="button" onclick="testKeyAt('+i+')">اختبار</button> '+
+   '<button class="mini red" type="button" onclick="deleteKeyAt('+i+')">حذف</button></div>';
+ }).join('');
+}
+function openSettings(){
+ openFeature('الإعدادات','المفاتيح والذاكرة بيتحفظوا على جهازك بس.',
+  '<div id="keyTop">'+keyStatusBox()+'</div>'+
+  '<label class="field-label" for="newKeyInput" style="display:block;font-size:12px;margin:14px 0 6px;color:#ccc">ضيف مفتاح Gemini</label>'+
+  '<input class="feature-field" id="newKeyInput" type="text" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="الصق المفتاح هنا">'+
+  '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
+   '<button class="primary" type="button" onclick="addKey()">أضف واختبر</button>'+
+   (state.keys.length?'<button class="mini" type="button" onclick="testActiveKey()">اختبار المفتاح النشط</button>':'')+
+  '</div><div id="keyStatus" style="margin-top:10px"></div>'+
+  '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">مفاتيحك ('+state.keys.length+')</h2></div>'+keyRows()+
+  '<div class="hintline">تقدر تحفظ أكتر من مفتاح. لو المفتاح النشط رجع «خلصت الحصة»، التطبيق بينتقل للمفتاح اللي بعده لوحده ويقولك إنه بدّل.</div>'+
+
+  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">البحث في جوجل</h2></div>'+
+  '<button class="feature-option" type="button" onclick="toggleSearch()"><span class="ficon">🌐</span><strong>البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+'</strong>'+
+  '<small>يخلي Gemini يبحث ويجيب مصادر. متاح على الخطة المدفوعة بس، والخطة المجانية بترجع خطأ.</small></button>'+
+  '<div class="hintline">لو مفعّل والمفتاح مجاني، التطبيق هيحاول وبعدين يجاوب من غير بحث ويقولك إن البحث مش متاح. البديل المجاني: زرار «ابحث في جوجل» تحت كل رد بيفتح نتايج البحث في المتصفح.</div>'+
+
+  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">إزاي تجيب مفتاح مجاني</h2></div>'+
+  '<ol class="steps">'+
+   '<li>افتح صفحة المفاتيح من جوجل: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></li>'+
+   '<li>سجّل دخول بحساب جوجل.</li>'+
+   '<li>اضغط <b>Create API key</b> واختار المشروع الافتراضي (أو اعمل مشروع جديد).</li>'+
+   '<li>انسخ المفتاح والصقه في الخانة اللي فوق واضغط «أضف واختبر».</li>'+
+   '<li>لو عايز مفتاح تاني احتياطي، كرر نفس الخطوات وضيفه — التطبيق هيبدّل لوحده لو واحد خلص.</li>'+
+  '</ol>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><a class="primary" style="text-decoration:none;display:inline-block;font-size:13px" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">افتح صفحة المفاتيح</a></div>'+
+  '<div class="hintline">الخطوات دي من توثيق جوجل الرسمي (ديسمبر 2026). الخطة المجانية بتدعم نموذج <span dir="ltr">gemini-4-hydrogen</span>، وفيه حدود استخدام يومية بتظهرلك كرسالة «خلصت الحصة» لو وصلتلها.</div>'+
+
+  '<div class="warnbox" style="margin-top:18px"><b>المفاتيح دي زي كلمة سر حسابك.</b><br>بتتحفظ في متصفح جهازك (localStorage) مش جوه الملف. بس <b>لو حطيت مفتاح جوه الملف وبعتّ الملف لأي حد، أي حد معاه الملف يقدر يقراه ويستخدمه</b> على حسابك. متشاركش الملف وهو فيه مفتاح، ومتشاركش لقطات شاشة فيها مفتاح. لو حسيت إنه اتسرّب، اعمله حذف من صفحة جوجل.</div>'+
+  '<div class="hintline">كل بياناتك (المفاتيح، الذاكرة، الملاحظات) بتتمسح لو مسحت بيانات المتصفح أو مسحت الملف من الجهاز.</div>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:14px"><button class="mini" type="button" onclick="openMemory()">🧠 ذاكرتي</button><button class="mini" type="button" onclick="openNotes()">📝 ملاحظاتي</button></div>');
+}
+function addKey(){
+ var f=el('newKeyInput');if(!f)return;
+ var res=addKeyValue(f.value);
+ if(res==='empty'){notify('الصق المفتاح الأول');return}
+ if(res==='exists'){notify('المفتاح ده محفوظ بالفعل واتفعّل');openSettings();return}
+ f.value='';setKeyState('unknown');
+ notify('اتضاف المفتاح رقم '+state.keys.length);
+ openSettings();testActiveKey();
+}
+function activateKey(i){state.keyIndex=i;syncKeys();state.keyState='unknown';setKeyState('unknown');openSettings();notify('اتفعّل المفتاح رقم '+(i+1))}
+function deleteKeyAt(i){removeKeyAt(i);state.keyState='unknown';setKeyState('unknown');openSettings();notify('اتمسح المفتاح')}
+function testActiveKey(){testKeyAt(state.keyIndex)}
+function testKeyAt(i){
+ var k=state.keys[i];if(!k)return;
+ var box=el('keyStatus');if(box)box.innerHTML='<div class="note">بنجرّب المفتاح رقم '+(i+1)+'…</div>';
+ testKey(k).then(function(r){
+  var b=el('keyStatus');
+  if(r.ok){
+   if(i===state.keyIndex){state.keyState='ok';setKeyState('ok')}
+   if(b)b.innerHTML='<div class="okbox">المفتاح رقم '+(i+1)+' شغال ✓ رد تجريبي: '+esc(String(r.text).slice(0,60))+'</div>';
+  }else{
+   if(i===state.keyIndex){state.keyState=r.code==='bad_key'?'bad':'unknown';setKeyState(state.keyState)}
+   if(b)b.innerHTML='<div class="errbox"><b>المفتاح رقم '+(i+1)+': '+esc(r.title)+'</b><br>'+esc(r.hint)+(r.raw?'<br><small style="opacity:.65;direction:ltr;display:block;margin-top:4px">'+esc(String(r.raw).slice(0,140))+'</small>':'')+'</div>';
+  }
+  renderChatStatus();
+ });
+}
+function openStatus(){
+ var rows='';
+ rows+='<div class="'+(state.key?(state.keyState==='ok'?'okbox':'note'):'errbox')+'">'+
+  (!state.key?'مفيش مفتاح محفوظ — المحادثة محتاجة مفتاح Gemini مجاني.':(state.keyState==='ok'?'المفتاح متوصل وشغال ✓':'المفتاح محفوظ على الجهاز، وهنختبره أول رسالة.'))+'</div>';
+ rows+='<div class="hintline">النموذج: <span dir="ltr">gemini-4-hydrogen</span> · البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+' · الذاكرة: '+state.memory.length+' حقيقة · الملاحظات: '+state.notes.length+'</div>';
+ openFeature('حالة المساعد','كل حاجة على جهازك.',rows+
+  '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button class="primary" type="button" onclick="openSettings()">الإعدادات والمفتاح</button><button class="mini" type="button" onclick="openChat(\'daily\')">افتح المحادثة</button></div>');
+}
+
+/* ============ الذاكرة ============ */
+function openMemory(){
+ var list=state.memory.map(function(m){
+  return '<div class="memrow"><p>'+esc(m.text)+'</p><button class="mini" type="button" onclick="editMemory(\''+m.id+'\')">تعديل</button> <button class="mini red" type="button" onclick="delMemory(\''+m.id+'\')">مسح</button></div>';
+ }).join('')||'<div class="note">مفيش حاجات محفوظة. ضيف اسمك أو طريقة كلامك أو أي تفضيل تحب المساعد يفتكره.</div>';
+ openFeature('ذاكرتي','الذاكرة بتتحفظ على جهازك بس، وبتتبعت مع كل رسالة للمساعد عشان يفتكرها.',
+  '<textarea class="feature-field" id="memText" rows="3" placeholder="مثال: اسمي مجاهد، وبحب الردود بالعربي المصري ومختصرة."></textarea>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="addMemoryFromField()">أضف للذاكرة</button></div>'+
+  '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">المحفوظ ('+state.memory.length+')</h2></div>'+list+
+  '<div class="hintline">تقدر تضيف من المحادثة نفسها: اضغط <b>«📌 افتكر ده»</b> تحت أي رسالة منك.</div>');
+}
+function addMemoryFromField(){
+ var f=el('memText');if(!f)return;
+ if(!addMemory(f.value))return;
+ openMemory();
+}
+function addMemory(text){
+ var v=String(text||'').trim();
+ if(!v){notify('اكتب الحقيقة الأول');return false}
+ state.memory.push({id:uid(),text:v});
+ if(!save(K_MEM,state.memory)){notify('مساحة التخزين مش متاحة');return false}
+ notify('اتحفظت في الذاكرة');
+ return true;
+}
+function delMemory(id){state.memory=state.memory.filter(function(m){return m.id!==id});save(K_MEM,state.memory);openMemory()}
+function editMemory(id){
+ var m=state.memory.filter(function(x){return x.id===id})[0];if(!m)return;
+ openFeature('تعديل الذاكرة','التعديل بيتحفظ على جهازك.',
+  '<textarea class="feature-field" id="memEdit" rows="3">'+esc(m.text)+'</textarea>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="saveMemoryEdit(\''+id+'\')">حفظ</button><button class="mini" type="button" onclick="openMemory()">رجوع</button></div>');
+}
+function saveMemoryEdit(id){
+ var f=el('memEdit');if(!f)return;var v=f.value.trim();
+ if(!v){notify('اكتب حاجة');return}
+ state.memory=state.memory.map(function(m){return m.id===id?{id:id,text:v}:m});
+ save(K_MEM,state.memory);openMemory();notify('اتعدلت');
+}
+function openMemoryAdd(prefill){
+ openFeature('افتكر ده','عدّل الجملة زي ما تحب وبعدين احفظها في ذاكرتك (على جهازك بس).',
+  '<textarea class="feature-field" id="memFromChat" rows="4">'+esc(prefill||'')+'</textarea>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="saveMemoryFromChat()">حفظ في الذاكرة</button>'+
+  '<button class="mini" type="button" onclick="openChat(chat.persona)">رجوع للمحادثة</button></div>');
+}
+function saveMemoryFromChat(){
+ var f=el('memFromChat');if(!f)return;
+ if(!addMemory(f.value))return;
+ openChat(chat.persona);
+}
+
+/* ============ النقاط ============ */
+function addPoints(n){
+ state.points=Math.max(0,state.points+n);save(K_POINTS,state.points);
+ var v=el('pointsVal');if(v)v.textContent=String(state.points);
+}
+function openPoints(){
+ addPoints(0);
+ openFeature('النقاط','نقاط محلية للاستخدام داخل التطبيق — مش فلوس ولا مكافآت نقدية.',
+  '<div class="feature-result"><h3>رصيدك: '+state.points+' نقطة</h3>'+
+  '<p>بتزيد لما تستخدم المساعد أو الأدوات، وبتتحفظ على جهازك.</p>'+
+  '<p>الأكواد اللي بتتفعل بتحتاج سيرفر تحقق آمن، ومفيش أكواد مفعّلة في النسخة دي.</p></div>');
+}
+</script>
+<script>
+/* ============ الملاحظات ============ */
+function openNotes(){
+ var list=state.notes.slice().reverse().map(function(n){
+  return '<div class="memrow"><p>'+esc(n.text)+'</p><button class="mini red" type="button" onclick="delNote(\''+n.id+'\')">حذف</button> <small style="color:#8f8f99">'+esc(n.date||'')+'</small></div>';
+ }).join('')||'<div class="note">مفيش ملاحظات لسه. اكتب أول ملاحظة تحت.</div>';
+ openFeature('ملاحظاتي','بتتحفظ على جهازك فقط — من غير إنترنت.',
+  '<textarea class="feature-field" id="noteText" rows="3" placeholder="اكتب أي حاجة تحب ترجع لها بعدين..."></textarea>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="addNote()">حفظ الملاحظة</button></div>'+
+  '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">المحفوظ ('+state.notes.length+')</h2></div>'+list);
+}
+function addNote(){
+ var f=el('noteText');if(!f)return;var v=f.value.trim();
+ if(!v){notify('اكتب حاجة الأول');return}
+ state.notes.push({id:uid(),text:v,date:new Date().toLocaleDateString('ar-EG')});
+ if(!save(K_NOTES,state.notes)){notify('مساحة التخزين مش متاحة');return}
+ addPoints(1);openNotes();notify('اتحفظت الملاحظة');
+}
+function delNote(id){state.notes=state.notes.filter(function(n){return n.id!==id});save(K_NOTES,state.notes);openNotes()}
+
+/* ============ الاستوديو ============ */
+function openImagePrompt(){
+ openFeature('وصف صور','مش بنولّد صورة هنا — بنكتب وصف (Prompt) تفصيلي جاهز تستخدمه في أي أداة صور.',
+  '<textarea class="feature-field" id="imgIdea" rows="3" placeholder="وصف الفكرة: مثال صورة لغروب على البحر بألوان حمراء"></textarea>'+
+  '<button class="primary feature-action" onclick="imagePromptGo()">اكتبلي الوصف</button>'+
+  '<div class="hintline">الوصف هيتكتب بالذكاء الاصطناعي (محتاج مفتاح ونت).</div>');
+}
+function imagePromptGo(){
+ var f=el('imgIdea');if(!f)return;var v=f.value.trim();
+ if(!v){notify('اكتب فكرة الصورة');return}
+ openChat('creative','اكتب لي وصف (prompt) تفصيلي بالإنجليزي لصورة عن: '+v+'. خليه جاهز للنسخ، واذكر الأسلوب والإضاءة والتكوين في سطرين.');
+}
+function openVideoScript(){
+ openFeature('سكربت فيديو','بنكتب سكربت قصير جاهز — مش بنعمل فيديو.',
+  '<textarea class="feature-field" id="vidIdea" rows="3" placeholder="عن إيه الفيديو؟ ومدته كام؟"></textarea>'+
+  '<button class="primary feature-action" onclick="videoScriptGo()">اكتب السكربت</button>');
+}
+function videoScriptGo(){
+ var f=el('vidIdea');if(!f)return;var v=f.value.trim();
+ if(!v){notify('اكتب فكرة الفيديو');return}
+ openChat('creative','اكتب سكربت فيديو قصير عن: '+v+'. قسّمه مشاهد مع تعليق صوتي مقترح، وخليه بالعربي المصري.');
+}
+function openVoice(){
+ var ok=('speechSynthesis' in window);
+ openFeature('قراءة بصوت','بيستخدم صوت الموبايل — مش بيولّد صوت جديد من جوجل.',
+  '<textarea class="feature-field" id="ttsText" rows="4" placeholder="الصق أو اكتب النص اللي تحب تسمعه..."></textarea>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="speakText()">اقرأ بصوت</button><button class="mini" type="button" onclick="stopSpeak()">وقف</button></div>'+
+  '<div class="hintline">'+(ok?'بيشتغل من غير إنترنت لو صوت عربي متسطب على الموبايل. جودة الصوت حسب جهازك.':'المتصفح ده مش بيدعم القراءة الصوتية.')+'</div>');
+}
+function speakText(){
+ var f=el('ttsText');if(!f)return;var v=f.value.trim();
+ if(!v){notify('اكتب نص الأول');return}
+ if(!('speechSynthesis' in window)){notify('القراءة الصوتية مش مدعومة');return}
+ try{
+  window.speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(v);u.lang='ar-EG';u.rate=1;
+  window.speechSynthesis.speak(u);notify('بيقرأ…');
+ }catch(e){notify('تعذر تشغيل الصوت')}
+}
+function stopSpeak(){try{window.speechSynthesis.cancel()}catch(e){}}
+
+/* ============ الحاسبة العلمية ============ */
+var calcExpression='',calcAns=0;
+function openCalculator(){
+ var keys=['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','(',')','sin(','cos(','tan(','√(','log(','π','^','C','⌫','+','%','=','Ans'];
+ openFeature('الحاسبة العلمية','تعمل محليًا دون إنترنت. الدوال المثلثية بالدرجات.',
+  '<div class="calc-screen" id="calcScreen">0</div><div class="calc-grid">'+keys.map(function(k){return '<button class="'+(k==='='?'eq':'')+'" onclick="calcPress(\''+k+'\')">'+k+'</button>'}).join('')+'</div>'+
+  '<p class="feature-sub">ملاحظة: استخدم الأقواس لتنظيم العمليات. Ans = آخر نتيجة.</p>');
+}
+function calcPress(k){
+ var screen=el('calcScreen');if(!screen)return;
+ if(k==='C'){calcExpression='';screen.textContent='0';return}
+ if(k==='⌫'){calcExpression=calcExpression.slice(0,-1);screen.textContent=calcExpression||'0';return}
+ if(k==='='){
+  try{
+   var e=calcExpression
+    .replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-')
+    .replace(/Ans/g,'('+calcAns+')')
+    .replace(/π/g,'Math.PI')
+    .replace(/√\(/g,'Math.sqrt(')
+    .replace(/sin\(/g,'Math.sin(Math.PI/180*')
+    .replace(/cos\(/g,'Math.cos(Math.PI/180*')
+    .replace(/tan\(/g,'Math.tan(Math.PI/180*')
+    .replace(/log\(/g,'Math.log10(')
+    .replace(/\^/g,'**')
+    .replace(/(\d+(?:\.\d+)?)%/g,'($1/100)');
+   if(!/^[0-9+\-*/().,\sA-Za-z]*$/.test(e)||/(constructor|window|document|globalThis|Function|eval)/i.test(e))throw Error('invalid');
+   var value=Function('"use strict";return ('+e+')')();
+   if(!Number.isFinite(value))throw Error('invalid');
+   calcAns=Number(value.toPrecision(12));
+   calcExpression=String(calcAns);
+   screen.textContent=calcExpression;
+  }catch(_){screen.textContent='خطأ في العملية';calcExpression=''}
+  return;
+ }
+ calcExpression+=k;screen.textContent=calcExpression;
+}
+
+/* ============ الأذكار والتسبيح ============ */
+var tasbeehCount=0;
+var azkarSets={
+ morning:['أصبحنا وأصبح الملك لله، والحمد لله.','اللهم بك أصبحنا وبك أمسينا وبك نحيا وبك نموت وإليك النشور.','رضيت بالله ربًا، وبالإسلام دينًا، وبمحمد ﷺ نبيًا.'],
+ evening:['أمسينا وأمسى الملك لله، والحمد لله.','اللهم بك أمسينا وبك أصبحنا وبك نحيا وبك نموت وإليك المصير.','رضيت بالله ربًا، وبالإسلام دينًا، وبمحمد ﷺ نبيًا.'],
+ tasbeeh:['سبحان الله','الحمد لله','الله أكبر','لا إله إلا الله']
+};
+function showDailyMenu(){
+ openFeature('Daily AI · رفيقك اليومي','اختار نوع المساعدة اللي تحتاجها.','<div class="feature-options">'+
+  option('❤️','رفيق صحي','معلومات عامة ومتابعة عادات صحية','dailyHealth()')+
+  option('💬','رفيق اجتماعي','دردشة ودودة واهتمام يومي','dailyFriend()')+
+  option('📿','الأذكار والتسبيح','أذكار الصباح والمساء وعداد التسبيح','dailyAzkar()')+
+  option('✦','اسأل المساعد','محادثة مباشرة بالذكاء الاصطناعي',"openChat('daily')")+
+  '</div><div id="dailyArea"></div>');
+}
+function dailyAzkar(){
+ tasbeehCount=0;
+ document.getElementById('dailyArea').innerHTML='<div class="feature-result"><h3>📿 الأذكار والتسبيح</h3>'+
+ '<p>اختر القسم اللي تريد فتحه، وخذ وقتك في الذكر بهدوء.</p><div class="feature-options">'+
+ '<button class="feature-option" onclick="showAzkar(\'morning\')"><span class="ficon">🌅</span><strong>أذكار الصباح</strong><small>أذكار بداية اليوم</small></button>'+
+ '<button class="feature-option" onclick="showAzkar(\'evening\')"><span class="ficon">🌙</span><strong>أذكار المساء</strong><small>أذكار نهاية اليوم</small></button>'+
+ '<button class="feature-option" onclick="showTasbeeh()"><span class="ficon">📿</span><strong>عداد التسبيح</strong><small>سبّح وسجّل عدد مراتك</small></button>'+
+ '</div><div id="azkarContent"></div></div>';
+}
+function showAzkar(kind){
+ var title=kind==='morning'?'أذكار الصباح':'أذكار المساء', items=azkarSets[kind];
+ document.getElementById('azkarContent').innerHTML='<div class="feature-result"><h3>'+title+'</h3><ol>'+items.map(function(x){return '<li style="margin:10px 0;line-height:2">'+x+'</li>'}).join('')+'</ol><small>مجموعة مختصرة للبدء.</small></div>';
+}
+function showTasbeeh(){
+ tasbeehCount=0;
+ document.getElementById('azkarContent').innerHTML='<div class="feature-result" style="text-align:center"><h3>عداد التسبيح</h3>'+
+ '<div class="feature-options">'+azkarSets.tasbeeh.map(function(x,i){return '<button class="feature-option" onclick="selectTasbeeh('+i+')">'+x+'</button>'}).join('')+'</div>'+
+ '<p id="tasbeehPhrase" style="font-size:19px;color:#ff5367;margin:18px 0">سبحان الله</p>'+
+ '<div id="tasbeehCount" style="font-size:42px;font-weight:bold">0</div>'+
+ '<button class="primary feature-action" onclick="incrementTasbeeh()">📿 تسبيحة</button>'+
+ '<button class="feature-option" style="width:100%;min-height:auto;margin-top:8px" onclick="resetTasbeeh()">إعادة العداد</button></div>';
+}
+function selectTasbeeh(i){
+ document.getElementById('tasbeehPhrase').textContent=azkarSets.tasbeeh[i];
+ tasbeehCount=0;document.getElementById('tasbeehCount').textContent='0';
+}
+function incrementTasbeeh(){tasbeehCount++;document.getElementById('tasbeehCount').textContent=String(tasbeehCount);if(tasbeehCount%33===0)addPoints(1)}
+function resetTasbeeh(){tasbeehCount=0;document.getElementById('tasbeehCount').textContent='0'}
+</script>
+<script>
+/* ============ Daily AI ============ */
+function dailyHealth(){
+ document.getElementById('dailyArea').innerHTML='<div class="feature-result"><h3>رفيق صحي</h3>'+
+ '<p>أقدر أساعدك بمعلومات صحية عامة وتنظيم عاداتك، لكن لا أشخّص الأمراض ولا أستبدل الطبيب.</p>'+
+ '<textarea class="feature-field" id="healthText" rows="3" placeholder="اكتب سؤالك الصحي أو العادة التي تريد متابعتها..."></textarea>'+
+ '<button class="primary feature-action" onclick="dailySubmit(\'healthText\',\'الصحة\')">إرسال</button><div id="dailyFeedback"></div></div>';
+}
+function dailyFriend(){
+ var genderBlock=localStorage.getItem('myai_companion_gender')?'<p>تم ضبط أسلوب الرفيق الاجتماعي.</p>':'<p>اختار أسلوب المخاطبة المناسب (اختياري):</p><button class="feature-option" style="width:100%;min-height:auto" onclick="setCompanionGender(\'male\')">ولد</button><button class="feature-option" style="width:100%;min-height:auto" onclick="setCompanionGender(\'female\')">بنت</button>';
+ document.getElementById('dailyArea').innerHTML='<div class="feature-result"><h3>رفيق اجتماعي</h3>'+genderBlock+
+ '<p>رفيق داعم يسمعك دون حكم، ويساعدك ترتب أفكارك وتختار خطوة صغيرة.</p>'+
+ '<textarea class="feature-field" id="friendText" rows="3" placeholder="احكيلي يومك أو الموضوع اللي حابب تتكلم عنه..."></textarea>'+
+ '<button class="primary feature-action" onclick="dailySubmit(\'friendText\',\'الرفيق الاجتماعي\')">إرسال</button><div id="dailyFeedback"></div></div>';
+}
+function setCompanionGender(g){localStorage.setItem('myai_companion_gender',g);dailyFriend()}
+function dailySubmit(id,label){
+ var f=document.getElementById(id);if(!f)return;
+ var v=f.value.trim();
+ if(!v){notify('اكتب رسالتك الأول');return}
+ openChat('daily','سؤال في '+label+': '+v);
+}
+
+/* ============ Sport AI (محلي) ============ */
+var sportQuizIndex=0;
+var sportQuestions=[
+ {q:'كم لاعبًا يبدأ المباراة داخل الملعب لكل فريق في كرة القدم؟',a:['9','10','11'],correct:2,why:'الفريق يبدأ المباراة بـ11 لاعبًا.'},
+ {q:'ما اسم البطولة القارية الأشهر للمنتخبات في أوروبا؟',a:['كأس آسيا','كأس أمم أوروبا','كوبا أمريكا'],correct:1,why:'هي بطولة كأس أمم أوروبا (اليورو).'},
+ {q:'كم نقطة يحصل عليها الفريق عند الفوز في الدوري غالبًا؟',a:['3','2','1'],correct:0,why:'الفوز يساوي 3 نقاط في نظام الدوري المعتاد.'}
+];
+function sportQuiz(){sportQuizIndex=0;renderSportQuestion()}
+function renderSportQuestion(){
+ var q=sportQuestions[sportQuizIndex];
+ if(!q){document.getElementById('sportArea').innerHTML='<div class="feature-result"><h3>أحسنت! 🎉</h3>انتهت الأسئلة. يمكنك إعادة الاختبار.</div>';return}
+ document.getElementById('sportArea').innerHTML='<div class="feature-result"><h3>سؤال '+(sportQuizIndex+1)+' من '+sportQuestions.length+'</h3><p>'+q.q+'</p>'+
+ q.a.map(function(v,i){return '<button class="feature-option" style="width:100%;min-height:auto;margin:4px 0" onclick="answerSport('+i+')">'+v+'</button>'}).join('')+
+ '<div id="sportFeedback"></div></div>';
+}
+function answerSport(i){
+ var q=sportQuestions[sportQuizIndex],box=document.getElementById('sportFeedback');
+ box.innerHTML='<p>'+(i===q.correct?'✅ إجابة صحيحة!':'❌ مش دي الإجابة الصحيحة.')+' '+q.why+'</p>'+
+ '<button class="primary feature-action" onclick="sportQuizIndex++;renderSportQuestion()">السؤال التالي</button>';
+}
+function sportTraining(){
+ document.getElementById('sportArea').innerHTML='<div class="feature-result"><h3>خطتك الرياضية</h3>'+
+ '<label>مركزك في الملعب</label><select class="feature-field" id="sportPosition"><option value="">اختر مركزك</option><option>حارس مرمى</option><option>قلب دفاع</option><option>ظهير</option><option>وسط دفاعي</option><option>وسط</option><option>صانع ألعاب</option><option>جناح</option><option>مهاجم</option></select>'+
+ '<label>مستواك الحالي</label><select class="feature-field" id="sportLevel"><option>مبتدئ</option><option>متوسط</option><option>متقدم</option></select>'+
+ '<label>كم يومًا تتدرب أسبوعيًا؟</label><select class="feature-field" id="sportDays"><option>يومين</option><option>3 أيام</option><option>4 أيام</option><option>5 أيام</option></select>'+
+ '<button class="primary feature-action" onclick="makeTrainingPlan()">إنشاء خطة مناسبة</button><div id="trainingResult"></div></div>';
+}
+function makeTrainingPlan(){
+ var pos=(document.getElementById('sportPosition')||{}).value||'';
+ var level=(document.getElementById('sportLevel')||{}).value||'';
+ var days=(document.getElementById('sportDays')||{}).value||'';
+ if(!pos){notify('اختار مركزك الأول');return}
+ var focus=pos.indexOf('حارس')>-1?'التمركز ورد الفعل والتعامل الآمن مع الكرة':(pos.indexOf('دفاع')>-1||pos.indexOf('ظهير')>-1)?'التمركز الدفاعي والتحرك والتمرير':(pos.indexOf('وسط')>-1||pos.indexOf('صانع')>-1)?'الاستلام تحت ضغط والرؤية والتمرير':'التحرك بدون كرة والتحكم والإنهاء';
+ document.getElementById('trainingResult').innerHTML='<h3>خطة مبدئية · '+esc(pos)+'</h3><p>المستوى: '+esc(level)+' · '+esc(days)+' أسبوعيًا</p><ul>'+
+ '<li>إحماء خفيف 5–10 دقائق.</li><li>تدريب مهاري مناسب لمركزك: '+focus+'.</li><li>تدريب لياقة معتدل مع فترات راحة.</li><li>مهمة اليوم: 15 دقيقة تمرير وتحكم بالكرة، مع التوقف عند التعب أو الألم.</li></ul>'+
+ '<small>خطة عامة قابلة للتعديل، وليست بديلًا عن مدرب مؤهل.</small>';
+}
+
+/* ============ حسابي / مؤسس / إعلانات / بدون إنترنت ============ */
+function openAccount(){
+ openFeature('حسابي','إعدادات وملخص محلي للتطبيق.',
+  '<div class="feature-result"><h3>MY AI PROFILE</h3>'+
+  '<p>حالة المفتاح: <b>'+(state.key?(state.keyState==='ok'?'متوصل ✓':'محفوظ'):'مفيش مفتاح')+'</b></p>'+
+  '<p>النقاط: <b>'+state.points+'</b> · الذاكرة: <b>'+state.memory.length+'</b> · الملاحظات: <b>'+state.notes.length+'</b></p>'+
+  '<p>كل البيانات محفوظة على هذا الجهاز فقط.</p>'+
+  '<button class="primary feature-action" onclick="openSettings()">الإعدادات والمفتاح</button>'+
+  '<button class="feature-action" onclick="openMemory()">🧠 ذاكرتي</button>'+
+  '<button class="feature-action" onclick="openNotes()">📝 ملاحظاتي</button>'+
+  '<button class="feature-action" onclick="openPoints()">النقاط</button></div>');
+}
+function openFounder(){
+ openFeature('التواصل مع المؤسس','اكتب رسالتك وابعتـها من أي تطبيق على موبايلك.',
+  '<textarea class="feature-field" id="founderText" rows="4" placeholder="اكتب اقتراحك أو المشكلة اللي قابلتك..."></textarea>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px">'+
+  '<button class="primary" type="button" onclick="shareFounder()">إرسال / مشاركة</button>'+
+  '<button class="mini" type="button" onclick="copyFounder()">نسخ النص</button></div>'+
+  '<div class="hintline">مفيش بريد رسمي متسطب في التطبيق، فالرسالة بتتبعت من تطبيقات موبايلك (واتساب، بريد، أي حاجة) اللي تختارها انت.</div>');
+}
+function shareFounder(){
+ var f=el('founderText');if(!f)return;var v=f.value.trim();
+ if(!v){notify('اكتب رسالتك الأول');return}
+ if(navigator.share){
+  navigator.share({title:'MY AI',text:v}).catch(function(){});
+ }else{copyFounder()}
+}
+function copyFounder(){
+ var f=el('founderText');if(!f)return;
+ var v=f.value.trim();if(!v){notify('اكتب رسالتك الأول');return}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(function(){notify('اتنسخت')}).catch(function(){notify('تعذر النسخ')})}
+ else{notify('النسخ مش مدعوم في المتصفح ده')}
+}
+function openAds(){
+ openFeature('الإعلانات','مساحة مخصصة للإعلانات عند ربط مزود إعلانات معتمد.',
+  '<div class="ad-placeholder"><b>مساحة إعلانية</b><br>لا توجد إعلانات نشطة في هذه النسخة.</div>'+
+  '<p class="feature-sub">لن يتم عرض إعلان أو جمع بيانات إعلانية قبل إعداد مزود موثوق وسياسة خصوصية مناسبة.</p>');
+}
+function openOffline(){
+ openFeature('الأدوات بدون إنترنت','المتاح محليًا يعمل دون اتصال بعد فتح التطبيق مرة واحدة.',
+  '<div class="feature-result"><h3>يعمل دون إنترنت</h3><ul>'+
+  '<li>الحاسبة العلمية.</li><li>الأذكار وعداد التسبيح.</li><li>الملاحظات.</li><li>الذاكرة.</li><li>أسئلة الرياضة وخطة التدريب.</li><li>الواجهة والتنقل.</li></ul>'+
+  '<h3>محتاج إنترنت + مفتاح</h3><ul><li>ردود الذكاء الاصطناعي.</li><li>كتابة وصف الصور وسكربت الفيديو.</li></ul>'+
+  '<h3>بيشتغل بصوت الموبايل</h3><ul><li>قراءة نص بصوت (من غير إنترنت لو الصوت العربي متسطب).</li></ul>'+
+  '<p>مفيش أي حاجة بتتبعت لسيرفر بتاعنا لأن التطبيق مفيهوش سيرفر. رسايل المحادثة بس هي اللي بتروح لجوجل Gemini بمفتاحك.</p></div>'+
+  '<div class="row" style="display:flex;gap:8px"><button class="primary" type="button" onclick="openNotes()">ملاحظاتي</button><button class="mini" type="button" onclick="openMemory()">ذاكرتي</button><button class="mini" type="button" onclick="openCalculator()">الحاسبة</button></div>');
+}
+
+/* ============ التنقل والبداية ============ */
+function navigateTo(section){
+ document.querySelectorAll('.nav-item').forEach(function(btn){btn.classList.toggle('active',btn.dataset.nav===section)});
+ if(section==='home'){closeFeature();window.scrollTo({top:0,behavior:'smooth'});return}
+ if(section==='studio'){closeFeature();var s=document.getElementById('studioSection');if(s)s.scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(section==='chat'){openChat('daily');return}
+ if(section==='account'){openAccount();return}
+}
+function closeFeature(){
+ var m=document.getElementById('featureModal');
+ if(m)m.classList.remove('show');
+ document.body.style.overflow='';
+}
+function openFeature(title,subtitle,body){
+ document.getElementById('featureModal').classList.remove('chat-mode');
+ document.getElementById('featureTitle').textContent=title;
+ document.getElementById('featureSubtitle').textContent=subtitle||'';
+ document.getElementById('featureBody').innerHTML=body;
+ document.getElementById('featureModal').classList.add('show');
+ document.body.style.overflow='hidden';
+}
+function notify(message){
+ var box=document.getElementById('toast');
+ box.textContent=message;box.style.display='block';
+ clearTimeout(window.toastTimer);
+ window.toastTimer=setTimeout(function(){box.style.display='none'},2300);
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFeature()});
+(function init(){
+ setTimeout(function(){var s=document.getElementById('splash');if(s)s.classList.add('hide')},1900);
+ var v=el('pointsVal');if(v)v.textContent=String(state.points);
+ setKeyState('unknown');
+})();
+</script>
+</body>
+</html>
