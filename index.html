@@ -1,6 +1,26 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script>
+/* MY AI: when the owner store has an edited copy of this page, load it. Otherwise this page runs exactly as before. */
+(function(){
+  var API = "https://myai-api.techno101zx.workers.dev/s/index.html";
+  try {
+    var p = fetch(API + "?_=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) return null;
+      if (r.headers.get("X-File-Source") !== "db") return null;
+      return r.text();
+    }).catch(function () { return null; });
+    document.addEventListener("DOMContentLoaded", function () {
+      p.then(function (h) {
+        if (!h || h.length < 2000) return;
+        document.open(); document.write(h); document.close();
+      }).catch(function () {});
+    });
+  } catch (e) {}
+})();
+</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#080808">
