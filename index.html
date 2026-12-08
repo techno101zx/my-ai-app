@@ -305,9 +305,11 @@ function sseApply(payload,acc,onDelta){
   var ev=null;try{ev=JSON.parse(payload)}catch(e){return}
   if(!ev)return;
   if(ev.error){acc.error=ev;return}
-  if(ev.event_type==='step.delta'&&ev.delta&&ev.delta.type==='text'&&ev.delta.text){
-    acc.text+=ev.delta.text;if(onDelta)onDelta(ev.delta.text);
-  }else if(ev.event_type==='interaction.completed'&&ev.interaction){
+  var et=String(ev.event_type||'');
+  if(et==='step.delta'||et==='content.delta'){
+    var d=ev.delta||{};
+    if(d.text&&(!d.type||d.type==='text')){acc.text+=d.text;if(onDelta)onDelta(d.text)}
+  }else if((et==='interaction.completed'||et==='interaction.complete')&&ev.interaction){
     acc.meta=ev.interaction;
   }
 }
