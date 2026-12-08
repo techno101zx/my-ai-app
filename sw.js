@@ -1,5 +1,5 @@
 /* MY AI service worker: offline shell only. API and AI calls always go to the network. */
-const CACHE = 'myai-shell-v12';
+const CACHE = 'myai-shell-v13';
 const SHELL = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', function (e) {
