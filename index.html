@@ -285,7 +285,7 @@ try{if(typeof localStorage!=='undefined'){localStorage.removeItem(K_KEY);localSt
 state.key='';state.keys=[];state.keyIndex=0;
 state.keyMode='owner';
 function ownKey(){var k=load(K_OWNKEY,'');return typeof k==='string'?k.trim():''}
-function applyMe(me){if(!me)return;setKeyState('ok');state.keyMode=(me.key_mode==='own'?'own':'owner');if(typeof me.points==='number')setServerPoints(me.points);try{renderChatStatus()}catch(e){}}
+function applyMe(me){if(!me)return;setKeyState('ok');state.keyMode=(me.key_mode==='own'?'own':'owner');if(typeof me.points==='number')setServerPoints(me.points);if(typeof me.cost_chat==='number'&&me.cost_chat>0)POINT_COST=me.cost_chat;try{renderChatStatus()}catch(e){}}
 async function refreshMe(){try{applyMe(await apiCall('/api/me'))}catch(e){state.keyMode='owner'}}
 
 /* ============ جيميني API ============ */
@@ -1560,4 +1560,4 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFeature
 })();
 </script>
 </body>
-</html>
+  </html>
