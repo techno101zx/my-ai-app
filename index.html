@@ -205,7 +205,7 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 <div class="toast" id="toast"></div>
 <script>
 /* ============ التخزين المحلي ============ */
-var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1', K_USED='myai_used_codes_v1', K_AD='myai_ad_v1';
+var K_KEY='myai_key_v1', K_MEM='myai_memory_v1', K_NOTES='myai_notes_v1', K_POINTS='myai_points_v1', K_SEARCH='myai_search_v1', K_KEYS='myai_keys_v1', K_KEYIDX='myai_key_idx_v1', K_MODEL='myai_model_v1', K_USED='myai_used_codes_v1', K_AD='myai_ad_v1', K_AUTH='myai_auth_v1';
 function load(k,def){try{var v=localStorage.getItem(k);return v===null?def:JSON.parse(v)}catch(e){return def}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 function drop(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -524,11 +524,16 @@ async function sendChat(preset){
  if(chat.busy)return;
  if(ta)ta.value='';
  var p=personaById(chat.persona), s=session(p.id);
- if(state.points<POINT_COST){
-  s.msgs.push({role:'err',title:'النقاط خلصت',hint:'كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» فوق وخد نقاط من الإعلان أو بكود.',raw:''});
+ var accOk=await ensureAccount();
+ if(!accOk){
+  s.msgs.push({role:'err',title:'مش قادر أوصل للسيرفر',hint:'النقاط بقت على السيرفر. اتأكد من النت وجرّب تاني.',raw:''});
   renderLog();return;
  }
- addPoints(-POINT_COST);
+ try{var me=await apiCall('/api/me');setServerPoints(me.points)}catch(e){}
+ if(state.points<POINT_COST){
+  s.msgs.push({role:'err',title:'النقاط خلصت',hint:'كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» فوق واستخدم كود.',raw:''});
+  renderLog();return;
+ }
  s.msgs.push({role:'user',text:text});
  chat.busy=true;renderLog();
  var log=el('chatLog');
@@ -563,6 +568,12 @@ async function sendChat(preset){
    var fullNote=[switchNote,note].filter(Boolean).join(' ');
    s.msgs.push({role:'ai',text:r.text,note:fullNote||null,sources:r.sources||[]});
    setKeyState('ok');
+   try{
+    var sp=await apiCall('/api/spend',{method:'POST',body:{cost:POINT_COST}});
+    setServerPoints(sp.points);
+   }catch(spErr){
+    if(spErr&&spErr.data&&typeof spErr.data.points==='number')setServerPoints(spErr.data.points);
+   }
    finished=true;
   }catch(err){
    var c=classify(err);
@@ -581,7 +592,6 @@ async function sendChat(preset){
    }
    var hint=c.hint;
    if(c.code==='quota'&&state.keys.length>1)hint='كل المفاتيح المحفوظة خلصت حصتها دلوقتي. استنى شوية أو ضيف مفتاح تاني من الإعدادات.';
-   addPoints(POINT_COST);
    s.msgs.push({role:'err',title:c.title,hint:hint,raw:c.raw});
    if(c.code==='bad_key')setKeyState('bad');
    else if(c.code==='quota')setKeyState('quota');
@@ -752,7 +762,7 @@ function openStatus(){
  var rows='';
  rows+='<div class="'+(state.key?(state.keyState==='ok'?'okbox':'note'):'errbox')+'">'+
   (!state.key?'مفيش مفتاح محفوظ — المحادثة محتاجة مفتاحك.':(state.keyState==='ok'?'المفتاح متوصل وشغال ✓':'المفتاح محفوظ على الجهاز، وهنختبره أول رسالة.'))+'</div>';
- rows+='<div class="hintline">النموذج: <span dir="ltr">gemini-4-hydrogen</span> · البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+' · الذاكرة: '+state.memory.length+' حقيقة · الملاحظات: '+state.notes.length+'</div>';
+ rows+='<div class="hintline">النموذج: <span dir="ltr">'+esc(currentModel())+'</span> · البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+' · الذاكرة: '+state.memory.length+' حقيقة · الملاحظات: '+state.notes.length+'</div>';
  openFeature('حالة المساعد','كل حاجة على جهازك.',rows+
   '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button class="primary" type="button" onclick="openSettings()">الإعدادات والمفتاح</button><button class="mini" type="button" onclick="openChat(\'daily\')">افتح المحادثة</button></div>');
 }
@@ -807,48 +817,128 @@ function saveMemoryFromChat(){
 }
 
 /* ============ النقاط ============ */
-var POINT_COST=5, AD_REWARD=20, AD_DAILY_MAX=5, CODE_SALT='MYAI-2026-PTS';
+var POINT_COST=5, AD_REWARD=20, AD_DAILY_MAX=5;
+var API_BASE='https://myai-api.techno101zx.workers.dev';
+function authLoad(){var a=load(K_AUTH,null);return (a&&typeof a==='object')?a:{token:'',email:'',password:'',auto:false,points:null}}
+state.auth=authLoad();
+function authSave(){save(K_AUTH,state.auth)}
+async function apiCall(path,opt){
+ opt=opt||{};
+ var headers={'Content-Type':'application/json'};
+ if(opt.auth!==false&&state.auth&&state.auth.token)headers['Authorization']='Bearer '+state.auth.token;
+ var res;
+ try{
+  res=await fetch(API_BASE+path,{method:opt.method||'GET',headers:headers,body:opt.body?JSON.stringify(opt.body):undefined});
+ }catch(e){
+  var off=new Error('offline');off.kind='offline';off.raw=String((e&&e.message)||e);throw off;
+ }
+ var data=null;try{data=await res.json()}catch(e){}
+ if(!res.ok){
+  var err=new Error((data&&data.error)||('http_'+res.status));
+  err.status=res.status;err.data=data;throw err;
+ }
+ return data||{};
+}
+function setServerPoints(p){
+ if(typeof p==='number'&&isFinite(p)){state.points=Math.max(0,Math.round(p));save(K_POINTS,state.points);refreshPoints()}
+}
+function randStr(n){
+ var out='',c='abcdefghijkmnpqrstuvwxyz23456789';
+ for(var i=0;i<n;i++)out+=c.charAt(Math.floor(Math.random()*c.length));
+ return out;
+}
+async function registerAccount(email,password,auto){
+ var d=await apiCall('/api/register',{method:'POST',auth:false,body:{email:email,password:password}});
+ state.auth={token:d.token,email:d.email,password:auto?password:'',auto:!!auto,points:d.points};
+ authSave();setServerPoints(d.points);return d;
+}
+async function loginAccount(email,password,auto){
+ var d=await apiCall('/api/login',{method:'POST',auth:false,body:{email:email,password:password}});
+ state.auth={token:d.token,email:d.email,password:auto?password:'',auto:!!auto,points:d.points};
+ authSave();setServerPoints(d.points);return d;
+}
+async function ensureAccount(){
+ if(state.auth&&state.auth.token){
+  try{
+   var me=await apiCall('/api/me');
+   if(me&&me.email)state.auth.email=me.email;
+   authSave();setServerPoints(me.points);return true;
+  }catch(e){
+   if(e.kind==='offline')return false;
+   if(e.status===401){
+    if(state.auth.auto&&state.auth.password){
+     try{await loginAccount(state.auth.email,state.auth.password,true);return true}catch(e2){}
+    }
+    state.auth={token:'',email:'',password:'',auto:false,points:null};authSave();
+   }else return false;
+  }
+ }
+ try{
+  var email='myai.'+randStr(10)+'@example.com',pw=randStr(16);
+  await registerAccount(email,pw,true);
+  return true;
+ }catch(e){
+  return false;
+ }
+}
+function authErrText(e){
+ if(e&&e.kind==='offline')return 'مش قادر أوصل للسيرفر — اتأكد من النت وجرّب تاني.';
+ if(e&&e.data&&e.data.message)return String(e.data.message);
+ if(e&&e.status===409&&e.data&&e.data.error==='email_taken')return 'الإيميل ده متسجل قبل كده — جرّب تسجيل الدخول.';
+ if(e&&e.data&&e.data.error==='invalid_email')return 'الإيميل مش صحيح.';
+ if(e&&e.data&&e.data.error==='weak_password')return 'الباسورد لازم 8 حروف على الأقل.';
+ if(e&&e.data&&e.data.error==='bad_credentials')return 'الإيميل أو الباسورد غلط.';
+ return 'حصل خطأ من السيرفر — جرّب تاني.';
+}
+async function accountLogin(){
+ var em=el('acEmail'),pw=el('acPass');
+ if(!em||!pw)return;
+ var email=String(em.value||'').trim(),password=String(pw.value||'');
+ if(!email||!password){notify('اكتب الإيميل والباسورد');return}
+ try{
+  await loginAccount(email,password,false);
+  if(pw)pw.value='';
+  openAccount();notify('تم تسجيل الدخول');
+ }catch(e){notify(authErrText(e))}
+}
+async function accountCreate(){
+ var em=el('acEmail'),pw=el('acPass');
+ if(!em||!pw)return;
+ var email=String(em.value||'').trim(),password=String(pw.value||'');
+ if(!email||!password){notify('اكتب الإيميل والباسورد');return}
+ try{
+  await registerAccount(email,password,false);
+  if(pw)pw.value='';
+  openAccount();notify('اتعمل الحساب');
+ }catch(e){notify(authErrText(e))}
+}
+async function accountLogout(){
+ try{await apiCall('/api/logout',{method:'POST'})}catch(e){}
+ state.auth={token:'',email:'',password:'',auto:false,points:null};authSave();
+ await ensureAccount();
+ openAccount();notify('اتسجل الخروج');
+}
 function refreshPoints(){var v=el('pointsVal');if(v)v.textContent=String(state.points)}
 function addPoints(n){
  state.points=Math.max(0,state.points+n);save(K_POINTS,state.points);refreshPoints();
 }
-function codeChecksum(pts){
- var str=CODE_SALT+':'+pts,h=5381;
- for(var i=0;i<str.length;i++){h=(((h*33)^str.charCodeAt(i))>>>0)}
- return ('0000'+h.toString(36).toUpperCase()).slice(-4);
-}
-function makeCode(pts){
- pts=Number(pts)||0;if(pts<=0)return '';
- var body=pts.toString(36).toUpperCase();while(body.length<2)body='0'+body;
- return 'MYAI-'+body+'-'+codeChecksum(pts);
-}
-function parseCode(code){
- var m=String(code||'').trim().toUpperCase().replace(/\s+/g,'').match(/^MYAI-([0-9A-Z]{2,4})-([0-9A-Z]{4})$/);
- if(!m)return null;
- var pts=parseInt(m[1],36);
- if(!pts||pts>100000)return null;
- if(codeChecksum(pts)!==m[2])return null;
- return {points:pts,code:'MYAI-'+m[1]+'-'+m[2]};
-}
-function redeemCode(){
+async function redeemCode(){
  var f=el('codeInput');if(!f)return;
- var c=parseCode(f.value);
- if(!c){notify('الكود مش صحيح');return}
- if(state.usedCodes.indexOf(c.code)>-1){notify('الكود ده اتستخدم قبل كده على الجهاز ده');return}
- state.usedCodes.push(c.code);save(K_USED,state.usedCodes);
- addPoints(c.points);openPoints();notify('اتضاف '+c.points+' نقطة');
-}
-function genCode(){
- var sel=el('genPoints'),v=sel?Number(sel.value):100;
- var out=el('genOut');if(out)out.textContent=makeCode(v);
- var row=el('genRow');if(row)row.style.display='block';
-}
-function copyCode(){
- var out=el('genOut');if(!out)return;
- var t=out.textContent||'';
- if(navigator.clipboard&&navigator.clipboard.writeText){
-  navigator.clipboard.writeText(t).then(function(){notify('اتنسخ الكود')},function(){notify('حدد الكود بإيدك وانسخه')});
- }else notify('حدد الكود بإيدك وانسخه');
+ var code=String(f.value||'').trim().toUpperCase();
+ if(!code){notify('اكتب الكود الأول');return}
+ var btn=el('redeemBtn');if(btn)btn.disabled=true;
+ try{
+  var d=await apiCall('/api/redeem',{method:'POST',body:{code:code}});
+  setServerPoints(d.points);
+  openPoints();
+  notify('اتضاف '+d.added+' نقطة');
+ }catch(e){
+  var msg='الكود مش صح';
+  if(e&&e.data&&e.data.error==='already_redeemed')msg='الكود ده استخدمته قبل كده';
+  else if(e&&e.data&&e.data.error==='code_used_up')msg='الكود ده خلص';
+  else if(e&&e.kind==='offline')msg='مش قادر أوصل للسيرفر';
+  notify(msg);
+ }finally{if(btn)btn.disabled=false}
 }
 function adLeft(){
  var d=new Date().toISOString().slice(0,10),a=state.ad;
@@ -856,34 +946,36 @@ function adLeft(){
  return Math.max(0,AD_DAILY_MAX-(Number(a.count)||0));
 }
 function watchAd(){
- var d=new Date().toISOString().slice(0,10),a=state.ad;
- if(!a||a.date!==d)a={date:d,count:0};
- if((Number(a.count)||0)>=AD_DAILY_MAX){notify('وصلت لحد النهاردة — جرّب بكرة');return}
- a.count=(Number(a.count)||0)+1;state.ad=a;save(K_AD,a);
- addPoints(AD_REWARD);openPoints();notify('اتضاف '+AD_REWARD+' نقطة');
+ notify('نقاط الإعلان لسه مش موصولة بالسيرفر');
 }
 function openPoints(){
  refreshPoints();
+ (async function(){
+  try{
+   var me=await apiCall('/api/me');
+   setServerPoints(me.points);
+   if(me.email){state.auth.email=me.email;authSave()}
+  }catch(e){}
+  var bal=el('pointsBalance');
+  if(bal)bal.textContent=String(state.points);
+  var acc=el('pointsAccount');
+  if(acc)acc.textContent=(state.auth&&state.auth.email)?state.auth.email:'مفيش حساب';
+ })();
  var left=adLeft();
  openFeature('النقاط','النقاط بتتحفظ على جهازك بس — مش فلوس ومش مكافآت نقدية.',
-  '<div class="feature-result"><h3>رصيدك: '+state.points+' نقطة</h3>'+
-  '<p>كل رسالة للمساعد بتكلف <b>'+POINT_COST+'</b> نقطة. لو الرصيد خلص، خد نقاط من الإعلان أو بكود.</p></div>'+
+  '<div class="feature-result"><h3>رصيدك: <span id="pointsBalance">'+state.points+'</span> نقطة</h3>'+
+  '<p>كل رسالة للمساعد بتكلف <b>'+POINT_COST+'</b> نقطة. لو الرصيد خلص، استخدم كود.</p>'+
+  '<p style="font-size:12px;opacity:.75">الحساب: <span dir="ltr" id="pointsAccount">'+esc((state.auth&&state.auth.email)||'مفيش حساب')+'</span></p></div>'+
   '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">مساحة إعلان</h2></div>'+
   '<div class="feature-option" style="cursor:default"><span class="ficon">📺</span><strong>مساحة إعلان (مؤقتة)</strong>'+
-  '<small>المكان فاضي دلوقتي. الإعلانات الحقيقية محتاجة حساب AdSense موافق عليه، فمفيش أرباح هنا.</small></div>'+
-  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="watchAd()">خد '+AD_REWARD+' نقطة</button></div>'+
-  '<div class="hintline">باقي '+left+' من '+AD_DAILY_MAX+' مرات النهاردة.</div>'+
+  '<small>المكان فاضي دلوقتي. الإعلانات الحقيقية محتاجة حساب AdSense موافق عليه، ونقاط الإعلان محتاجة السيرفر يضيفها.</small></div>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="watchAd()">نقاط الإعلان</button></div>'+
+  '<div class="hintline">الإعلان لسه مش موصول بنظام النقاط — قولي لو عايز أشغّله.</div>'+
   '<div class="section-title" style="margin:22px 3px 8px"><h2 style="font-size:15px">عندك كود؟</h2></div>'+
   '<input class="feature-field" id="codeInput" dir="ltr" placeholder="MYAI-XX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="off">'+
-  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="redeemCode()">استخدم الكود</button></div>'+
-  '<div class="section-title" style="margin:22px 3px 8px"><h2 style="font-size:15px">اعمل كود جديد</h2></div>'+
-  '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
-   '<select class="feature-field" id="genPoints" style="max-width:150px"><option value="100">100 نقطة</option><option value="250">250 نقطة</option><option value="500">500 نقطة</option><option value="1000">1000 نقطة</option></select>'+
-   '<button class="mini" type="button" onclick="genCode()">اعمل كود</button>'+
-  '</div>'+
-  '<div id="genRow" style="display:none;margin-top:10px"><div class="feature-result"><p dir="ltr" style="font-family:monospace;font-size:16px" id="genOut"></p><button class="mini" type="button" onclick="copyCode()">انسخ</button></div></div>'+
-  '<div class="hintline">الكود بيتحقق منه جوه المتصفح، فده تنظيم للعرض مش حماية — أي حد يقدر يعمل كود بنفس الطريقة. الكود الواحد بيتقبل مرة واحدة على الجهاز.</div>'+
-  '<div class="hintline">رصيدك وأكوادك على الجهاز ده بس، وبيتمسحوا لو مسحت بيانات المتصفح.</div>');
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" id="redeemBtn" onclick="redeemCode()">استخدم الكود</button></div>'+
+  '<div class="hintline">الكود بيتأكد من السيرفر، والكود الواحد بيتقبل مرة واحدة لحسابك.</div>'+
+  '<div class="hintline">رصيدك على السيرفر ومرتبط بحسابك، مش على الجهاز.</div>');
 }
 </script>
 <script>
@@ -1091,15 +1183,26 @@ function makeTrainingPlan(){
 
 /* ============ حسابي / مؤسس / إعلانات / بدون إنترنت ============ */
 function openAccount(){
- openFeature('حسابي','إعدادات وملخص محلي للتطبيق.',
+ var a=state.auth||{};
+ openFeature('حسابي','الحساب والنقاط على السيرفر، والباقي على جهازك.',
   '<div class="feature-result"><h3>MY AI PROFILE</h3>'+
   '<p>حالة المفتاح: <b>'+(state.key?(state.keyState==='ok'?'متوصل ✓':'محفوظ'):'مفيش مفتاح')+'</b></p>'+
+  '<p>الإيميل: <b dir="ltr">'+esc(a.email||'—')+'</b>'+(a.auto?' <small>(حساب تلقائي)</small>':'')+'</p>'+
   '<p>النقاط: <b>'+state.points+'</b> · الذاكرة: <b>'+state.memory.length+'</b> · الملاحظات: <b>'+state.notes.length+'</b></p>'+
-  '<p>كل البيانات محفوظة على هذا الجهاز فقط.</p>'+
+  '<p>النقاط والحساب على السيرفر، والذاكرة والملاحظات والمفاتيح على الجهاز.</p>'+
   '<button class="primary feature-action" onclick="openSettings()">الإعدادات والمفتاح</button>'+
   '<button class="feature-action" onclick="openMemory()">🧠 ذاكرتي</button>'+
   '<button class="feature-action" onclick="openNotes()">📝 ملاحظاتي</button>'+
-  '<button class="feature-action" onclick="openPoints()">النقاط</button></div>');
+  '<button class="feature-action" onclick="openPoints()">النقاط</button></div>'+
+  '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">حساب على السيرفر</h2></div>'+
+  '<input class="feature-field" id="acEmail" type="email" dir="ltr" placeholder="your@email.com" autocomplete="email" spellcheck="false">'+
+  '<input class="feature-field" id="acPass" type="password" dir="ltr" placeholder="باسورد 8 حروف على الأقل" autocomplete="current-password">'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+
+   '<button class="primary" type="button" onclick="accountLogin()">تسجيل الدخول</button>'+
+   '<button class="mini" type="button" onclick="accountCreate()">إنشاء حساب</button>'+
+   '<button class="mini red" type="button" onclick="accountLogout()">خروج</button>'+
+  '</div>'+
+  '<div class="hintline">الحساب التلقائي ده بيشتغل على الجهاز ده بس. لو عملت حساب بإيميلك تقدر تدخل بيه من أي موبايل وتلاقي نفس النقاط.</div>');
 }
 function openFounder(){
  openFeature('التواصل مع المؤسس','اكتب رسالتك وابعتـها من أي تطبيق على موبايلك.',
@@ -1133,7 +1236,7 @@ function openOffline(){
   '<li>الحاسبة العلمية.</li><li>الأذكار وعداد التسبيح.</li><li>الملاحظات.</li><li>الذاكرة.</li><li>أسئلة الرياضة وخطة التدريب.</li><li>الواجهة والتنقل.</li></ul>'+
   '<h3>محتاج إنترنت + مفتاح</h3><ul><li>ردود الذكاء الاصطناعي.</li><li>كتابة وصف الصور وسكربت الفيديو.</li></ul>'+
   '<h3>بيشتغل بصوت الموبايل</h3><ul><li>قراءة نص بصوت (من غير إنترنت لو الصوت العربي متسطب).</li></ul>'+
-  '<p>مفيش أي حاجة بتتبعت لسيرفر بتاعنا لأن التطبيق مفيهوش سيرفر. رسايل المحادثة بس هي اللي بتروح لجوجل Gemini بمفتاحك.</p></div>'+
+  '<p>بيانات الحساب والنقاط بس هي اللي بتروح لسيرفر MY AI. رسايل المحادثة بتروح لجوجل Gemini بمفتاحك، ومفيش رسايل بتتخزن على السيرفر.</p></div>'+
   '<div class="row" style="display:flex;gap:8px"><button class="primary" type="button" onclick="openNotes()">ملاحظاتي</button><button class="mini" type="button" onclick="openMemory()">ذاكرتي</button><button class="mini" type="button" onclick="openCalculator()">الحاسبة</button></div>');
 }
 
@@ -1169,6 +1272,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFeature
  setTimeout(function(){var s=document.getElementById('splash');if(s)s.classList.add('hide')},1900);
  var v=el('pointsVal');if(v)v.textContent=String(state.points);
  setKeyState('unknown');
+ setTimeout(function(){
+  ensureAccount().then(function(ok){if(!ok)notify('مش قادر أوصل بالسيرفر — النقاط محتاجة نت')});
+ },300);
 })();
 </script>
 </body>
