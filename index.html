@@ -160,7 +160,7 @@ button:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
 <header>
   <div class="brand">MY <span>AI</span><small>Your AI. Your World.</small></div>
   <div class="head-actions">
-    <button class="chip" type="button" onclick="openStatus()" id="keyChip" aria-label="حالة المساعد"><span class="dot"></span><span id="keyChipText">مفتاح؟</span></button>
+    <button class="chip" type="button" onclick="openStatus()" id="keyChip" aria-label="حالة المساعد"><span class="dot"></span><span id="keyChipText">متوصل</span></button>
     <div class="points" onclick="openPoints()">💎 <span id="pointsVal">0</span></div>
     <div class="avatar" onclick="openAccount()" role="button" tabindex="0" aria-label="حسابي">M</div>
   </div>
@@ -226,32 +226,9 @@ if(!Array.isArray(state.memory))state.memory=[];
 if(!Array.isArray(state.notes))state.notes=[];
 state.memory=state.memory.map(function(m){return typeof m==='string'?{id:uid(),text:m}:m});
 state.notes=state.notes.map(function(n){return typeof n==='string'?{id:uid(),text:n,date:''}:n});
-/* قائمة المفاتيح: لو فيه مفتاح قديم واحد بنرحّله للقائمة */
-if(!Array.isArray(state.keys))state.keys=[];
-state.keys=state.keys.filter(function(k){return typeof k==='string'&&k.trim()}).map(function(k){return k.trim()});
-if(!state.keys.length&&state.key){state.keys=[String(state.key).trim()];state.keyIndex=0;save(K_KEYS,state.keys);save(K_KEYIDX,0)}
-if(state.keyIndex<0||state.keyIndex>=state.keys.length)state.keyIndex=0;
-state.key=state.keys[state.keyIndex]||'';
-function activeKey(){return state.keys[state.keyIndex]||''}
-function maskKey(k){k=String(k||'');return k.length<=10?k.slice(0,3)+'…':k.slice(0,6)+'…'+k.slice(-4)}
-function syncKeys(){state.key=activeKey();save(K_KEYS,state.keys);save(K_KEYIDX,state.keyIndex);save(K_KEY,state.key)}
-function addKeyValue(v){
- v=String(v||'').trim();if(!v)return 'empty';
- var i=state.keys.indexOf(v);
- if(i>-1){state.keyIndex=i;syncKeys();return 'exists'}
- state.keys.push(v);if(state.keys.length===1)state.keyIndex=0;
- syncKeys();return 'added';
-}
-function removeKeyAt(i){
- if(i<0||i>=state.keys.length)return;
- state.keys.splice(i,1);
- if(state.keyIndex>=state.keys.length)state.keyIndex=Math.max(0,state.keys.length-1);
- syncKeys();
-}
-function nextKeyIndex(){
- if(state.keys.length<2)return -1;
- return (state.keyIndex+1)%state.keys.length;
-}
+/* المفاتيح اتشالت من التطبيق: الردود بقت من سيرفر MY AI، ومفيش أي مفتاح بيتخزن على الجهاز */
+try{if(typeof localStorage!=='undefined'){localStorage.removeItem(K_KEY);localStorage.removeItem(K_KEYS);localStorage.removeItem(K_KEYIDX)}}catch(e){}
+state.key='';state.keys=[];state.keyIndex=0;
 
 /* ============ جيميني API ============ */
 var API_URL='https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -352,117 +329,39 @@ function parseSSEWhole(text,onDelta){
   }
   return acc;
 }
-async function callGemini(system,history,text,useSearch,onDelta){
-  var model=currentModel();
-  var body={model:model,store:false,stream:true,system_instruction:system,input:history.concat([{type:'user_input',content:text}])};
-  if(useSearch)body.tools=[{type:'google_search'}];
-  var res;
-  try{
-    res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':state.key},body:JSON.stringify(body)});
-  }catch(netErr){
-    throw {kind:'network',raw:String((netErr&&netErr.message)||netErr)};
-  }
-  var ct=(res.headers.get('content-type')||'');
-  if(!res.ok){
-    var bad=null;try{bad=await res.json()}catch(e){}
-    throw {kind:'http',status:res.status,data:bad};
-  }
-  var acc={text:'',meta:null,error:null};
-  if(res.body&&res.body.getReader&&ct.indexOf('event-stream')>=0){
-    acc=await readSSEStream(res,onDelta);
-  }else{
-    var raw='';try{raw=await res.text()}catch(e){}
-    var j=null;try{j=JSON.parse(raw)}catch(e){}
-    if(j&&typeof j==='object'&&(Array.isArray(j.steps)||j.id||j.object))acc={text:extractText(j),meta:j,error:null};
-    else acc=parseSSEWhole(raw,onDelta);
-  }
-  if(acc.error)throw {kind:'http',status:0,data:acc.error};
-  var out=String(acc.text||'').trim();
-  if(!out&&acc.meta)out=extractText(acc.meta);
-  var apiErr=unwrapError(acc.meta);
-  if(apiErr)throw {kind:'http',status:0,data:acc.meta};
-  if(!out)throw {kind:'empty',raw:JSON.stringify(acc.meta||{}).slice(0,400)};
-  var steps=(acc.meta&&Array.isArray(acc.meta.steps)&&acc.meta.steps.length)?acc.meta.steps:[{type:'model_output',content:[{type:'text',text:out}]}];
-  return {text:out,steps:steps,sources:extractSources(acc.meta||{}),model:model};
-}
-function reasonOf(err){
-  if(!err||!Array.isArray(err.details))return '';
-  for(var i=0;i<err.details.length;i++){if(err.details[i]&&err.details[i].reason)return String(err.details[i].reason)}
-  return '';
-}
-function classify(e){
-  if(e&&e.kind==='network')return {code:'network',title:'مفيش اتصال بالإنترنت',hint:'اتأكد إن النت شغال على الموبايل وجرّب تاني.',raw:e.raw};
-  if(e&&e.kind==='empty')return {code:'empty',title:'مفيش رد من النموذج',hint:'جرب تسأل بصيغة تانية أو أبسط.',raw:e.raw};
-  var st=(e&&e.status)||0, err=unwrapError(e&&e.data), reason=reasonOf(err), msg=(err&&err.message)||'';
-  var raw=(msg?msg+' ':'')+(reason||'')+(st?' [HTTP '+st+']':'');
-  if(reason==='API_KEY_INVALID'||st===401||st===403||reason==='PERMISSION_DENIED'||reason==='UNAUTHENTICATED')
-    return {code:'bad_key',title:'المفتاح مش مقبول',hint:'جوجل رفضت المفتاح. اتأكد إنك نسخته كامل من صفحة AI Studio، أو اعمل مفتاح جديد.',raw:raw};
-  if(st===429||reason==='RESOURCE_EXHAUSTED')
-    return {code:'quota',title:'خلصت الحصة المجانية',hint:'وصلت لحد الاستخدام المسموح حاليًا. استنى دقيقة وجرّب تاني، أو استخدم مفتاح تاني.',raw:raw};
-  if(st===404||reason==='NOT_FOUND')
-    return {code:'model',title:'النموذج مش متاح',hint:'جوجل غيّرت اسم النموذج أو مش متاح لحسابك. محتاج تحديث الملف.',raw:raw};
-  if(st===400&&(reason==='SAFETY'||reason==='PROHIBITED_CONTENT'||reason==='BLOCKED'))
-    return {code:'blocked',title:'الطلب اترفض',hint:'جرب صياغة تانية أو موضوع تاني.',raw:raw};
-  if(st>=500)return {code:'server',title:'مشكلة عند جوجل',hint:'السيرفر مش مستجيب دلوقتي. جرّب بعد شوية.',raw:raw};
-  return {code:'unknown',title:'حصل خطأ',hint:'جرّب تاني، ولو استمر افتح الإعدادات واختبر المفتاح.',raw:raw||String(e&&e.kind||'')};
-}
-
+/* callGemini اتشالت: الردود بقت من /api/chat على سيرفر MY AI */
 /* ============ حالة المفتاح ============ */
 function setKeyState(s){
   state.keyState=s;
   var chip=el('keyChip'), txt=el('keyChipText'), dot=chip?chip.querySelector('.dot'):null;
   if(!chip)return;
-  var n=state.keys.length;
-  var label='مفتاح؟';
-  if(state.key){
-    label=s==='ok'?('متوصل ✓'+(n>1?' · '+n+' مفاتيح':'')):(s==='bad'?'مفتاح مرفوض':(n>1?n+' مفاتيح':'جاهز'));
-  }
+  var label=s==='bad'?'مش متوصل':(s==='ok'?'متوصل ✓':'جارٍ…');
   txt.textContent=label;
   chip.classList.toggle('ok',s==='ok');
   if(dot){dot.className='dot'+(s==='ok'?' ok':'');dot.style.background=s==='bad'?'#ff5063':''}
-}
-async function testKey(key){
-  var res;
-  try{
-    res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:currentModel(),store:false,input:'قل: تمام'})});
-  }catch(netErr){
-    return {ok:false,code:'network',title:'مفيش اتصال بالإنترنت',hint:'اتأكد من النت وجرّب تاني.',raw:String((netErr&&netErr.message)||netErr)};
-  }
-  var data=null;try{data=await res.json()}catch(e){}
-  var apiErr=unwrapError(data);
-  if(!res.ok||apiErr){var c=classify({kind:'http',status:res.status,data:data});return {ok:false,code:c.code,title:c.title,hint:c.hint,raw:c.raw}}
-  var t=extractText(data);
-  if(!t)return {ok:false,code:'empty',title:'مفيش رد',hint:'المفتاح اتقبل بس مفيش رد. جرّب تاني.',raw:''};
-  return {ok:true,text:t};
-}
-</script>
+}async </script>
 <script>
 /* ============ المحادثة ============ */
 var chat={persona:'daily',sessions:{},busy:false};
 function session(id){if(!chat.sessions[id])chat.sessions[id]={msgs:[],steps:[]};return chat.sessions[id]}
 function chatMarkup(){
  return '<div class="gemma-status" id="chatStatus"><span class="gemma-dot"></span><span id="chatStatusText">جارٍ التحقق…</span>'+
- '<button class="mini" type="button" onclick="openSettings()" id="chatStatusBtn" style="margin-inline-start:auto;display:none">المفتاح</button></div>'+
+ '</div>'+
  '<div class="gemma-chat"><div class="gemma-log" id="chatLog" aria-live="polite"></div>'+
  '<div class="gemma-compose"><textarea class="feature-field" id="chatInput" rows="2" placeholder="اكتب رسالتك هنا…"></textarea>'+
  '<button class="primary" type="button" onclick="sendChat()">إرسال</button></div>'+
  '</div>';
 }
 function renderChatStatus(){
- var t=el('chatStatusText'), b=el('chatStatusBtn'), st=el('chatStatus');
+ var t=el('chatStatusText'), st=el('chatStatus');
  if(!t)return;
  var dot=st?st.querySelector('.gemma-dot'):null;
- var msg,show=false,on=false;
- if(!state.key){msg='محتاج مفتاحك الأول — المحادثة مش هتشتغل من غيره';show=true}
- else if(state.keyState==='ok'){msg='المفتاح متوصل — جاهز للرد';on=true}
- else if(state.keyState==='bad'){msg='المفتاح مرفوض من جوجل — افتح الإعدادات وغيّره';show=true}
- else if(state.keyState==='quota'){msg='خلصت الحصة المجانية دلوقتي — استنى شوية';show=true}
- else{msg='المفتاح محفوظ على الجهاز — هيتم اختباره أول رسالة'}
+ var msg='جاهز للرد', on=true;
+ if(!(state.auth&&state.auth.token)){msg='بنجهّز حسابك…';on=false}
+ else if(state.points<POINT_COST){msg='النقاط خلصت — استخدم كود أو شوف إعلان';on=false}
  t.textContent=msg;
- if(b)b.style.display=show?'inline-block':'none';
  if(dot)dot.className='gemma-dot'+(on?' online':'');
-}
-function renderLog(){
+}function renderLog(){
  var log=el('chatLog');if(!log)return;
  var s=session(chat.persona), p=personaById(chat.persona);
  if(!s.msgs.length){
@@ -512,102 +411,54 @@ function openChat(id,preset){
  openFeature(p.name+' · MY AI',p.tag+' — محادثة بالذكاء الاصطناعي',chatMarkup());
  el('featureModal').classList.add('chat-mode');
  renderChatStatus();renderLog();
- if(typeof preset==='string'&&preset.trim()){
-  if(state.key){sendChat(preset)}
-  else{
-   var box=el('chatInput');
-   if(box){box.value=preset;box.focus()}
-   renderChatStatus();
-   notify('محتاج مفتاحك الأول — النص محفوظ في الخانة');
-  }
- }
+ if(typeof preset==='string'&&preset.trim()){sendChat(preset)}
 }
 async function sendChat(preset){
  var ta=el('chatInput');
  var text=(typeof preset==='string'?preset:(ta?ta.value:'')).trim();
  if(!text){notify('اكتب رسالتك الأول');return}
- if(!activeKey()){renderChatStatus();notify('محتاج مفتاحك الأول — اضغط «المفتاح» فوق');return}
  if(chat.busy)return;
  if(ta)ta.value='';
  var p=personaById(chat.persona), s=session(p.id);
  var accOk=await ensureAccount();
  if(!accOk){
-  s.msgs.push({role:'err',title:'مش قادر أوصل للسيرفر',hint:'النقاط بقت على السيرفر. اتأكد من النت وجرّب تاني.',raw:''});
+  s.msgs.push({role:'err',title:'مش قادر أوصل للسيرفر',hint:'اتأكد من النت وجرّب تاني.',raw:''});
   renderLog();return;
  }
- try{var me=await apiCall('/api/me');setServerPoints(me.points)}catch(e){}
  if(state.points<POINT_COST){
-  s.msgs.push({role:'err',title:'النقاط خلصت',hint:'كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» فوق واستخدم كود.',raw:''});
+  s.msgs.push({role:'err',title:'النقاط خلصت',hint:'كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» فوق واستخدم كود أو شوف إعلان.',raw:''});
   renderLog();return;
  }
+ var hist=[];
+ for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user'||m.role==='ai')hist.push({role:m.role==='user'?'user':'model',text:m.text})}
+ hist.push({role:'user',text:text});
  s.msgs.push({role:'user',text:text});
  chat.busy=true;renderLog();
  var log=el('chatLog');
  var typing=document.createElement('div');typing.className='gemma-msg ai typing';typing.textContent='بيكتب…';
- var live=document.createElement('div');live.className='gemma-msg ai';live.style.display='none';
- if(log){log.appendChild(typing);log.appendChild(live);log.scrollTop=1e6}
- var onDelta=function(chunk){
-  if(!live)return;
-  if(typing&&typing.parentNode){typing.parentNode.removeChild(typing);typing=null}
-  live.style.display='';live.textContent=(live.textContent||'')+chunk;
-  if(log)log.scrollTop=1e6;
- };
- var resetLive=function(){if(live){live.textContent='';live.style.display='none'}};
- var switches=0, switchNote=null, finished=false, modelFallback=false;
- while(!finished){
-  try{
-   var r=null,note=null;
-   if(state.search){
-    try{
-     resetLive();r=await callGemini(systemPrompt(p),s.steps,text,true,onDelta);
-     if(!r.sources||!r.sources.length)note='البحث في جوجل اتفعّل، بس مفيش مصادر ظاهرة في الرد ده.';
-    }catch(e1){
-     var c1=classify(e1);
-     if(c1.code==='bad_key'||c1.code==='network'||c1.code==='quota')throw e1;
-     resetLive();r=await callGemini(systemPrompt(p),s.steps,text,false,onDelta);
-     note='البحث في جوجل مش متاح على المفتاح ده (الخطة المجانية مش بتدعمه)، فالرد ده من معرفة النموذج وممكن يكون قديم.';
-    }
-   }else{
-    resetLive();r=await callGemini(systemPrompt(p),s.steps,text,false,onDelta);
-   }
-   s.steps=s.steps.concat([{type:'user_input',content:text}],r.steps);
-   var fullNote=[switchNote,note].filter(Boolean).join(' ');
-   s.msgs.push({role:'ai',text:r.text,note:fullNote||null,sources:r.sources||[]});
-   setKeyState('ok');
-   try{
-    var sp=await apiCall('/api/spend',{method:'POST',body:{cost:POINT_COST}});
-    setServerPoints(sp.points);
-   }catch(spErr){
-    if(spErr&&spErr.data&&typeof spErr.data.points==='number')setServerPoints(spErr.data.points);
-   }
-   finished=true;
-  }catch(err){
-   var c=classify(err);
-   if(c.code==='model'&&!modelFallback&&currentModel()!=='gemini-4-hydrogen'){
-    modelFallback=true;state.model='gemini-4-hydrogen';save(K_MODEL,state.model);notify('الموديل السريع مش متاح — بنجرب التاني');continue;
-   }
-   if(c.code==='quota'&&state.keys.length>1&&switches<state.keys.length-1){
-    var ni=nextKeyIndex();
-    if(ni>-1){
-     switches++;state.keyIndex=ni;syncKeys();
-     switchNote='المفتاح اللي كان شغال خلصت حصته، فالتطبيق نقل الطلب تلقائيًا للمفتاح رقم '+(state.keyIndex+1)+' من '+state.keys.length+'.';
-     setKeyState('unknown');renderChatStatus();
-     notify('المفتاح خلصت حصته — بنجرب المفتاح التالي');
-     continue;
-    }
-   }
-   var hint=c.hint;
-   if(c.code==='quota'&&state.keys.length>1)hint='كل المفاتيح المحفوظة خلصت حصتها دلوقتي. استنى شوية أو ضيف مفتاح تاني من الإعدادات.';
-   s.msgs.push({role:'err',title:c.title,hint:hint,raw:c.raw});
-   if(c.code==='bad_key')setKeyState('bad');
-   else if(c.code==='quota')setKeyState('quota');
-   finished=true;
-  }
+ if(log){log.appendChild(typing);log.scrollTop=1e6}
+ try{
+  var r=await apiCall('/api/chat',{method:'POST',body:{messages:hist.slice(-16),system:systemPrompt(p),model:(currentModel()==='gemini-4-hydrogen'?'smart':'fast')}});
+  setServerPoints(r.points);
+  setKeyState('ok');
+  s.msgs.push({role:'ai',text:String(r.reply||'').trim(),note:null,sources:[]});
+ }catch(err){
+  var code=(err&&err.data&&err.data.error)||(err&&err.kind==='offline'?'offline':'');
+  var title='حصل خطأ',hint='جرّب تاني بعد شوية.';
+  if(code==='offline'){title='مفيش اتصال بالإنترنت';hint='اتأكد من النت على الموبايل وجرّب تاني.'}
+  else if(code==='unauthorized'){title='الحساب محتاج تسجيل دخول';hint='افتح «حسابي» وسجّل دخول أو اعمل حساب جديد.'}
+  else if(code==='no_points'){title='النقاط خلصت';hint='كل رسالة بتكلف '+POINT_COST+' نقطة. اضغط «النقاط» واستخدم كود أو شوف إعلان.'}
+  else if(code==='rate_limited'){title='بتبعت بسرعة أوي';hint='استنى دقيقة وجرّب تاني.'}
+  else if(code==='upstream_error'||code==='upstream_quota'||code==='empty_reply'){title='السيرفر مشغول دلوقتي';hint='الرد مش راجع من السيرفر. جرّب تاني بعد شوية.'}
+  else if(code==='empty_message'){title='مفيش نص';hint='اكتب رسالتك تاني.'}
+  if(err&&err.data&&typeof err.data.points==='number')setServerPoints(err.data.points);
+  s.msgs.push({role:'err',title:title,hint:hint,raw:''});
+  setKeyState('bad');
  }
+ if(typing&&typing.parentNode)typing.parentNode.removeChild(typing);
  chat.busy=false;
  renderLog();renderChatStatus();
-}
-function rememberAt(i){
+}function rememberAt(i){
  var s=session(chat.persona), m=s.msgs[i];
  if(!m||m.role==='err')return;
  openMemoryAdd(m.text);
@@ -679,22 +530,6 @@ function comparePlayers(){
 </script>
 <script>
 /* ============ الإعدادات ============ */
-function keyStatusBox(){
- if(!state.key)return '<div class="errbox">مفيش مفتاح محفوظ. المحادثة مش هتشتغل قبل ما تضيف مفتاحك.</div>';
- if(state.keyState==='ok')return '<div class="okbox">المفتاح متوصل وجرّبناه بنجاح ✓</div>';
- if(state.keyState==='bad')return '<div class="errbox">المفتاح المحفوظ مرفوض من جوجل. اتأكد إنك نسخته كامل أو اعمل مفتاح جديد.</div>';
- return '<div class="note">المفتاح محفوظ على جهازك. اضغط «اختبار الاتصال» عشان نتأكد إنه شغال.</div>';
-}
-function keyRows(){
- if(!state.keys.length)return '<div class="note">مفيش مفاتيح محفوظة. ضيف مفتاح من الخانة اللي فوق.</div>';
- return state.keys.map(function(k,i){
-  var act=i===state.keyIndex;
-  return '<div class="memrow"><p dir="ltr" style="text-align:left;font-family:monospace;font-size:12px">'+esc(maskKey(k))+(act?' <span class="badge">نشط</span>':'')+'</p>'+
-   '<button class="mini" type="button" onclick="activateKey('+i+')"'+(act?' style="opacity:.45"':'')+'>تفعيل</button> '+
-   '<button class="mini" type="button" onclick="testKeyAt('+i+')">اختبار</button> '+
-   '<button class="mini red" type="button" onclick="deleteKeyAt('+i+')">حذف</button></div>';
- }).join('');
-}
 function modelChooser(){
  var cur=currentModel(),out='<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">';
  for(var i=0;i<MODELS.length;i++){
@@ -704,75 +539,22 @@ function modelChooser(){
  return out+'</div>';
 }
 function openSettings(){
- openFeature('الإعدادات','المفاتيح والذاكرة بيتحفظوا على جهازك بس.',
-  '<div id="keyTop">'+keyStatusBox()+'</div>'+
-  '<label class="field-label" for="newKeyInput" style="display:block;font-size:12px;margin:14px 0 6px;color:#ccc">ضيف مفتاحك</label>'+
-  '<input class="feature-field" id="newKeyInput" type="text" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="الصق المفتاح هنا">'+
-  '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
-   '<button class="primary" type="button" onclick="addKey()">أضف واختبر</button>'+
-   (state.keys.length?'<button class="mini" type="button" onclick="testActiveKey()">اختبار المفتاح النشط</button>':'')+
-  '</div><div id="keyStatus" style="margin-top:10px"></div>'+
-  '<div class="section-title" style="margin:20px 3px 8px"><h2 style="font-size:15px">مفاتيحك ('+state.keys.length+')</h2></div>'+keyRows()+
-  '<div class="hintline">تقدر تحفظ أكتر من مفتاح. لو المفتاح النشط رجع «خلصت الحصة»، التطبيق بينتقل للمفتاح اللي بعده لوحده ويقولك إنه بدّل.</div>'+
+ openFeature('الإعدادات','الردود بتيجي من سيرفر MY AI — مفيش مفاتيح ولا إعدادات معقدة.',
+  '<div class="okbox">المحادثة جاهزة — مش محتاج أي مفتاح.</div>'+
   '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">سرعة الرد</h2></div>'+modelChooser()+
-  '<div class="hintline">الرد بيظهر حرف حرف وهو بيتكتب. لو «سريع» مش موجود على حسابك، جرّب «أذكى».</div>'+
-
-  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">البحث في جوجل</h2></div>'+
-  '<button class="feature-option" type="button" onclick="toggleSearch()"><span class="ficon">🌐</span><strong>البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+'</strong>'+
-  '<small>يخلي Gemini يبحث ويجيب مصادر. متاح على الخطة المدفوعة بس، والخطة المجانية بترجع خطأ.</small></button>'+
-  '<div class="hintline">لو مفعّل والمفتاح مجاني، التطبيق هيحاول وبعدين يجاوب من غير بحث ويقولك إن البحث مش متاح. البديل المجاني: زرار «ابحث في جوجل» تحت كل رد بيفتح نتايج البحث في المتصفح.</div>'+
-
-  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">إزاي تجيب مفتاح مجاني</h2></div>'+
-  '<ol class="steps">'+
-   '<li>افتح صفحة المفاتيح من جوجل: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></li>'+
-   '<li>سجّل دخول بحساب جوجل.</li>'+
-   '<li>اضغط <b>Create API key</b> واختار المشروع الافتراضي (أو اعمل مشروع جديد).</li>'+
-   '<li>انسخ المفتاح والصقه في الخانة اللي فوق واضغط «أضف واختبر».</li>'+
-   '<li>لو عايز مفتاح تاني احتياطي، كرر نفس الخطوات وضيفه — التطبيق هيبدّل لوحده لو واحد خلص.</li>'+
-  '</ol>'+
-  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><a class="primary" style="text-decoration:none;display:inline-block;font-size:13px" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">افتح صفحة المفاتيح</a></div>'+
-  '<div class="hintline">الخطوات دي من توثيق جوجل الرسمي (ديسمبر 2026). الخطة المجانية بتدعم موديلات <span dir="ltr">gemini-3.5-flash-lite</span> و<span dir="ltr">gemini-4-hydrogen</span>، وفيه حدود استخدام يومية بتظهرلك كرسالة «خلصت الحصة» لو وصلتلها.</div>'+
-
-  '<div class="warnbox" style="margin-top:18px"><b>المفاتيح دي زي كلمة سر حسابك.</b><br>بتتحفظ في متصفح جهازك (localStorage) مش جوه الملف. بس <b>لو حطيت مفتاح جوه الملف وبعتّ الملف لأي حد، أي حد معاه الملف يقدر يقراه ويستخدمه</b> على حسابك. متشاركش الملف وهو فيه مفتاح، ومتشاركش لقطات شاشة فيها مفتاح. لو حسيت إنه اتسرّب، اعمله حذف من صفحة جوجل.</div>'+
-  '<div class="hintline">كل بياناتك (المفاتيح، الذاكرة، الملاحظات) بتتمسح لو مسحت بيانات المتصفح أو مسحت الملف من الجهاز.</div>'+
+  '<div class="hintline">«سريع» بيرد أسرع، و«أذكى» بيرد أعمق وبطيء شوية.</div>'+
+  '<div class="section-title" style="margin:22px 3px 10px"><h2 style="font-size:15px">النقاط</h2></div>'+
+  '<div class="hintline">كل رسالة بتكلف '+POINT_COST+' نقطة، والنقاط بتتحسب على السيرفر. رصيدك دلوقتي: <b>'+state.points+'</b> نقطة.</div>'+
+  '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="primary" type="button" onclick="openPoints()">النقاط والأكواد</button><button class="mini" type="button" onclick="openAccount()">حسابي</button></div>'+
+  '<div class="hintline">الذاكرة والملاحظات بتتحفظ على جهازك، وبتتمسح لو مسحت بيانات المتصفح.</div>'+
   '<div class="row" style="display:flex;gap:8px;margin-top:14px"><button class="mini" type="button" onclick="openMemory()">🧠 ذاكرتي</button><button class="mini" type="button" onclick="openNotes()">📝 ملاحظاتي</button></div>');
-}
-function addKey(){
- var f=el('newKeyInput');if(!f)return;
- var res=addKeyValue(f.value);
- if(res==='empty'){notify('الصق المفتاح الأول');return}
- if(res==='exists'){notify('المفتاح ده محفوظ بالفعل واتفعّل');openSettings();return}
- f.value='';setKeyState('unknown');
- notify('اتضاف المفتاح رقم '+state.keys.length);
- openSettings();testActiveKey();
-}
-function activateKey(i){state.keyIndex=i;syncKeys();state.keyState='unknown';setKeyState('unknown');openSettings();notify('اتفعّل المفتاح رقم '+(i+1))}
-function deleteKeyAt(i){removeKeyAt(i);state.keyState='unknown';setKeyState('unknown');openSettings();notify('اتمسح المفتاح')}
-function testActiveKey(){testKeyAt(state.keyIndex)}
-function testKeyAt(i){
- var k=state.keys[i];if(!k)return;
- var box=el('keyStatus');if(box)box.innerHTML='<div class="note">بنجرّب المفتاح رقم '+(i+1)+'…</div>';
- testKey(k).then(function(r){
-  var b=el('keyStatus');
-  if(r.ok){
-   if(i===state.keyIndex){state.keyState='ok';setKeyState('ok')}
-   if(b)b.innerHTML='<div class="okbox">المفتاح رقم '+(i+1)+' شغال ✓ رد تجريبي: '+esc(String(r.text).slice(0,60))+'</div>';
-  }else{
-   if(i===state.keyIndex){state.keyState=r.code==='bad_key'?'bad':'unknown';setKeyState(state.keyState)}
-   if(b)b.innerHTML='<div class="errbox"><b>المفتاح رقم '+(i+1)+': '+esc(r.title)+'</b><br>'+esc(r.hint)+(r.raw?'<br><small style="opacity:.65;direction:ltr;display:block;margin-top:4px">'+esc(String(r.raw).slice(0,140))+'</small>':'')+'</div>';
-  }
-  renderChatStatus();
- });
-}
-function openStatus(){
+}function openStatus(){
  var rows='';
- rows+='<div class="'+(state.key?(state.keyState==='ok'?'okbox':'note'):'errbox')+'">'+
-  (!state.key?'مفيش مفتاح محفوظ — المحادثة محتاجة مفتاحك.':(state.keyState==='ok'?'المفتاح متوصل وشغال ✓':'المفتاح محفوظ على الجهاز، وهنختبره أول رسالة.'))+'</div>';
- rows+='<div class="hintline">النموذج: <span dir="ltr">'+esc(currentModel())+'</span> · البحث في جوجل: '+(state.search?'مفعّل':'مقفول')+' · الذاكرة: '+state.memory.length+' حقيقة · الملاحظات: '+state.notes.length+'</div>';
- openFeature('حالة المساعد','كل حاجة على جهازك.',rows+
-  '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button class="primary" type="button" onclick="openSettings()">الإعدادات والمفتاح</button><button class="mini" type="button" onclick="openChat(\'daily\')">افتح المحادثة</button></div>');
+ rows+='<div class="okbox">المحادثة شغالة من سيرفر MY AI — مفيش مفتاح على جهازك.</div>';
+ rows+='<div class="hintline">الموديل: <span dir="ltr">'+esc(currentModel())+'</span> · الذاكرة: '+state.memory.length+' حقيقة · الملاحظات: '+state.notes.length+' · النقاط: '+state.points+'</div>';
+ openFeature('حالة المساعد','الإعدادات على جهازك، والردود من السيرفر.',rows+
+  '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button class="primary" type="button" onclick="openSettings()">الإعدادات</button><button class="mini" type="button" onclick="openChat(\'daily\')">افتح المحادثة</button></div>');
 }
-
 /* ============ الذاكرة ============ */
 function openMemory(){
  var list=state.memory.map(function(m){
@@ -1027,7 +809,7 @@ function openImagePrompt(){
  openFeature('وصف صور','مش بنولّد صورة هنا — بنكتب وصف (Prompt) تفصيلي جاهز تستخدمه في أي أداة صور.',
   '<textarea class="feature-field" id="imgIdea" rows="3" placeholder="وصف الفكرة: مثال صورة لغروب على البحر بألوان حمراء"></textarea>'+
   '<button class="primary feature-action" onclick="imagePromptGo()">اكتبلي الوصف</button>'+
-  '<div class="hintline">الوصف هيتكتب بالذكاء الاصطناعي (محتاج مفتاح ونت).</div>');
+  '<div class="hintline">الوصف هيتكتب بالذكاء الاصطناعي (محتاج نت).</div>');
 }
 function imagePromptGo(){
  var f=el('imgIdea');if(!f)return;var v=f.value.trim();
@@ -1210,11 +992,10 @@ function openAccount(){
  var a=state.auth||{};
  openFeature('حسابي','الحساب والنقاط على السيرفر، والباقي على جهازك.',
   '<div class="feature-result"><h3>MY AI PROFILE</h3>'+
-  '<p>حالة المفتاح: <b>'+(state.key?(state.keyState==='ok'?'متوصل ✓':'محفوظ'):'مفيش مفتاح')+'</b></p>'+
   '<p>الإيميل: <b dir="ltr">'+esc(a.email||'—')+'</b>'+(a.auto?' <small>(حساب تلقائي)</small>':'')+'</p>'+
   '<p>النقاط: <b>'+state.points+'</b> · الذاكرة: <b>'+state.memory.length+'</b> · الملاحظات: <b>'+state.notes.length+'</b></p>'+
-  '<p>النقاط والحساب على السيرفر، والذاكرة والملاحظات والمفاتيح على الجهاز.</p>'+
-  '<button class="primary feature-action" onclick="openSettings()">الإعدادات والمفتاح</button>'+
+  '<p>النقاط والحساب على السيرفر، والذاكرة والملاحظات على الجهاز.</p>'+
+  '<button class="primary feature-action" onclick="openSettings()">الإعدادات</button>'+
   '<button class="feature-action" onclick="openMemory()">🧠 ذاكرتي</button>'+
   '<button class="feature-action" onclick="openNotes()">📝 ملاحظاتي</button>'+
   '<button class="feature-action" onclick="openPoints()">النقاط</button></div>'+
@@ -1258,9 +1039,9 @@ function openOffline(){
  openFeature('الأدوات بدون إنترنت','المتاح محليًا يعمل دون اتصال بعد فتح التطبيق مرة واحدة.',
   '<div class="feature-result"><h3>يعمل دون إنترنت</h3><ul>'+
   '<li>الحاسبة العلمية.</li><li>الأذكار وعداد التسبيح.</li><li>الملاحظات.</li><li>الذاكرة.</li><li>أسئلة الرياضة وخطة التدريب.</li><li>الواجهة والتنقل.</li></ul>'+
-  '<h3>محتاج إنترنت + مفتاح</h3><ul><li>ردود الذكاء الاصطناعي.</li><li>كتابة وصف الصور وسكربت الفيديو.</li></ul>'+
+  '<h3>محتاج إنترنت</h3><ul><li>ردود الذكاء الاصطناعي.</li><li>كتابة وصف الصور وسكربت الفيديو.</li></ul>'+
   '<h3>بيشتغل بصوت الموبايل</h3><ul><li>قراءة نص بصوت (من غير إنترنت لو الصوت العربي متسطب).</li></ul>'+
-  '<p>بيانات الحساب والنقاط بس هي اللي بتروح لسيرفر MY AI. رسايل المحادثة بتروح لجوجل Gemini بمفتاحك، ومفيش رسايل بتتخزن على السيرفر.</p></div>'+
+  '<p>بيانات الحساب والنقاط ورسايل المحادثة بتروح لسيرفر MY AI عشان يرد عليك، ومفيش رسايل بتتخزن على السيرفر.</p></div>'+
   '<div class="row" style="display:flex;gap:8px"><button class="primary" type="button" onclick="openNotes()">ملاحظاتي</button><button class="mini" type="button" onclick="openMemory()">ذاكرتي</button><button class="mini" type="button" onclick="openCalculator()">الحاسبة</button></div>');
 }
 
