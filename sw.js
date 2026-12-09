@@ -1,11 +1,26 @@
-/* MY AI service worker: offline shell only. API and AI calls always go to the network. */
-const CACHE = 'myai-shell-v14';
+/* MY AI service worker: offline shell + the app copy served by the MY AI server. API and AI calls always go to the network. */
+const CACHE = 'myai-shell-v15';
 const SHELL = ['./', './index.html', './manifest.json'];
+const APP = 'https://myai-api.techno101zx.workers.dev/s/index.html';
+
+function keepApp(res) {
+  try {
+    if (res && res.ok && res.headers.get('X-File-Source') === 'db') {
+      var copy = res.clone();
+      caches.open(CACHE).then(function (c) { c.put(APP, copy); }).catch(function () {});
+    }
+  } catch (e) {}
+  return res;
+}
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE)
-      .then(function (c) { return c.addAll(SHELL); })
+      .then(function (c) {
+        return c.addAll(SHELL).then(function () {
+          return fetch(APP + '?_=' + Date.now(), { cache: 'no-store' }).then(keepApp).catch(function () {});
+        });
+      })
       .then(function () { return self.skipWaiting(); })
       .catch(function () {})
   );
@@ -26,6 +41,16 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   let url;
   try { url = new URL(req.url); } catch (err) { return; }
+
+  if (url.origin === 'https://myai-api.techno101zx.workers.dev' && url.pathname === '/s/index.html') {
+    e.respondWith(
+      fetch(req).then(keepApp).catch(function () {
+        return caches.open(CACHE).then(function (c) { return c.match(APP); }).then(function (hit) { return hit || Response.error(); });
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
