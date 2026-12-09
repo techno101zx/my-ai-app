@@ -1483,19 +1483,19 @@ function openAccount(){
   '<div class="hintline">الحساب التلقائي ده بيشتغل على الجهاز ده بس. لو عملت حساب بإيميلك تقدر تدخل بيه من أي موبايل وتلاقي نفس النقاط.</div>');
 }
 function openFounder(){
- openFeature('التواصل مع المؤسس','اكتب رسالتك وابعتـها من أي تطبيق على موبايلك.',
+ openFeature('التواصل مع المؤسس','اكتب رسالتك وابعتها من تطبيق المحادثات.',
   '<textarea class="feature-field" id="founderText" rows="4" placeholder="اكتب اقتراحك أو المشكلة اللي قابلتك..."></textarea>'+
   '<div class="row" style="display:flex;gap:8px;margin-top:10px">'+
-  '<button class="primary" type="button" onclick="shareFounder()">إرسال / مشاركة</button>'+
+  '<button class="primary" type="button" onclick="shareFounder()">افتح المحادثة</button>'+
   '<button class="mini" type="button" onclick="copyFounder()">نسخ النص</button></div>'+
-  '<div class="hintline">مفيش بريد رسمي متسطب في التطبيق، فالرسالة بتتبعت من تطبيقات موبايلك (واتساب، بريد، أي حاجة) اللي تختارها انت.</div>');
+  '<div class="hintline">الرسالة بتتبعت في تطبيق المحادثات: اكتبها، دوس إرسال، والنص هيتنسخ وتفتح المحادثة عشان تلصقه.</div>');
 }
 function shareFounder(){
  var f=el('founderText');if(!f)return;var v=f.value.trim();
  if(!v){notify('اكتب رسالتك الأول');return}
- if(navigator.share){
-  navigator.share({title:'MY AI',text:v}).catch(function(){});
- }else{copyFounder()}
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v)}}catch(e){}
+ notify('النص اتنسخ — الصقه في المحادثة');
+ window.open('https://chat.techno101zx.workers.dev/','_blank','noopener');
 }
 function copyFounder(){
  var f=el('founderText');if(!f)return;
